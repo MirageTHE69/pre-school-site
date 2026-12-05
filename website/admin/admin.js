@@ -132,16 +132,24 @@ function vDash(el) {
   var dcN = act.filter(function (s) { return s.type !== 'preschool'; }).length;
   var dues = act.map(function (s) { return { s: s, a: pkgAccount(s) }; }).filter(function (x) { return x.a && x.a.bal > 0; }).sort(function (a, b) { return b.a.bal - a.a.bal; }).slice(0, 8);
   var recent = db.invoices.slice().reverse().slice(0, 6);
+  var maxN = Math.max(1, dcN, Math.max.apply(null, byPkg.map(function (x) { return x.n; })));
+  var pct = billed ? Math.round(got / billed * 100) : 0, h = new Date().getHours();
+  var ic = function (d) { return '<i class="si"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg></i>'; };
+  var bar = function (name, sub, n, c) { return '<div class="pbar"><div class="row"><span><b>' + esc(name) + '</b> <span class="muted">' + esc(sub) + '</span></span><span class="sp"></span><b>' + n + '</b></div><div class="track"><span style="width:' + (n / maxN * 100) + '%;background:' + c + '"></span></div></div>'; };
+  var cols = ['#6C4CF1', '#FF8A5B', '#1EB980', '#2F9BFF'];
   el.innerHTML =
-    '<div class="grid g4" style="margin-bottom:16px">' +
-    '<div class="card stat p"><small>Active students</small><b>' + act.length + '</b></div>' +
-    '<div class="card stat"><small>Staff members</small><b>' + db.staff.filter(function (s) { return s.status !== 'Left'; }).length + '</b></div>' +
-    '<div class="card stat y"><small>Collected</small><b>' + inr(got) + '</b></div>' +
-    '<div class="card stat"><small>Pending on invoices</small><b>' + inr(billed - got) + '</b></div></div>' +
+    '<div class="hero-card"><div><small>' + new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + '</small><h2>' + (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ' 👋</h2><p>Here is what is happening at ' + esc(db.settings.school || 'your school') + ' today.</p>' +
+    '<div class="row"><button class="btn y" data-act="new-invoice">+ New invoice</button><a class="btn glass" href="#students">Manage students</a></div></div>' +
+    '<div class="ring" style="--v:' + pct + '"><div><b>' + pct + '%</b><small>fees collected</small></div></div></div>' +
+    '<div class="grid g4" style="margin-bottom:18px">' +
+    '<div class="card stat c1">' + ic(IC.students) + '<small>Active students</small><b>' + act.length + '</b></div>' +
+    '<div class="card stat c2">' + ic(IC.staff) + '<small>Staff members</small><b>' + db.staff.filter(function (s) { return s.status !== 'Left'; }).length + '</b></div>' +
+    '<div class="card stat c3">' + ic('<path d="M20 6 9 17l-5-5"/>') + '<small>Collected</small><b>' + inr(got) + '</b></div>' +
+    '<div class="card stat c4">' + ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5M12 16h.01"/>') + '<small>Pending on invoices</small><b>' + inr(billed - got) + '</b></div></div>' +
     '<div class="grid g2">' +
-    '<div class="card"><h3>Students by program</h3>' + byPkg.map(function (x) { return '<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span>' + esc(x.p.name) + ' <span class="muted">' + esc(x.p.age) + '</span></span><span class="sp"></span><b>' + x.n + '</b></div>'; }).join('') + '<div class="row" style="padding:7px 0"><span>Day Care</span><span class="sp"></span><b>' + dcN + '</b></div></div>' +
-    '<div class="card"><h3>Package fee balances</h3>' + (dues.length ? dues.map(function (x) { return '<div class="row" style="padding:7px 0;border-bottom:1px dashed var(--line)"><span><b>' + esc(x.s.name) + '</b> <span class="muted">' + esc(x.a.pkg.name) + '</span></span><span class="sp"></span><span>' + inr(x.a.bal) + '</span><button class="btn sm" data-act="new-invoice" data-sid="' + x.s.id + '">Invoice</button></div>'; }).join('') : '<div class="empty"><b>All clear</b>No outstanding package fees.</div>') + '</div>' +
-    '</div><div class="card" style="margin-top:16px"><div class="row" style="margin-bottom:10px"><h3 style="margin:0">Recent invoices</h3><span class="sp"></span><a class="btn g sm" href="#invoices">See all</a></div>' + invTable(recent) + '</div>';
+    '<div class="card"><h3>Students by program</h3>' + byPkg.map(function (x, i) { return bar(x.p.name, x.p.age, x.n, cols[i % 4]); }).join('') + bar('Day Care', 'all categories', dcN, '#FFC93C') + '</div>' +
+    '<div class="card"><h3>Package fee balances</h3>' + (dues.length ? dues.map(function (x) { return '<div class="due"><span class="av">' + esc((x.s.name || '?').charAt(0).toUpperCase()) + '</span><span><b>' + esc(x.s.name) + '</b><small class="muted">' + esc(x.a.pkg.name) + '</small></span><span class="sp"></span><b class="amt">' + inr(x.a.bal) + '</b><button class="btn sm" data-act="new-invoice" data-sid="' + x.s.id + '">Invoice</button></div>'; }).join('') : '<div class="empty"><span class="em">🎉</span><b>All clear</b>No outstanding package fees.</div>') + '</div>' +
+    '</div><div class="card" style="margin-top:18px"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">Recent invoices</h3><span class="sp"></span><a class="btn g sm" href="#invoices">See all →</a></div>' + invTable(recent) + '</div>';
   bindInvTable(el);
 }
 
@@ -182,7 +190,7 @@ function vStudents(el) {
   });
   el.innerHTML = '<div class="toolbar"><input class="in" id="q" placeholder="Search name, parent or mobile…" value="' + esc(st.t) + '"><select class="in" id="fl" style="max-width:240px"><option value="all">All students</option>' + db.packages.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '<option value="daycare">Day care</option><option value="left">Left</option></select></div>' +
     (db.students.length ? '<div class="tbl-w"><table class="tbl"><thead><tr><th>Student</th><th>Parent</th><th>Enrolled for</th><th class="num">Package fee</th><th class="num">Paid</th><th class="num">Balance</th><th></th></tr></thead><tbody>' +
-      (list.map(function (s) { var a = pkgAccount(s); return '<tr><td><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '<div class="muted">' + (s.dob ? 'DOB ' + fdate(s.dob) : '') + '</div></td><td>' + esc(s.parent) + '<div class="muted">' + esc(s.phone) + '</div></td><td>' + esc(studentLabel(s)) + '</td><td class="num">' + (a ? inr(a.fee) : '—') + '</td><td class="num">' + (a ? inr(a.paid) : '—') + '</td><td class="num">' + (a ? (a.bal ? '<b style="color:var(--bad)">' + inr(a.bal) + '</b>' : '<span class="badge b-paid">Cleared</span>') : '—') + '</td><td><div class="acts"><button class="btn sm" data-act="new-invoice" data-sid="' + s.id + '">Invoice</button><button class="btn g sm" data-e="' + s.id + '">Edit</button><button class="btn r sm" data-d="' + s.id + '">✕</button></div></td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No students match.</td></tr>') +
+      (list.map(function (s) { var a = pkgAccount(s); return '<tr><td><div class="who"><span class="av">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span><div><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '<div class="muted">' + (s.dob ? 'DOB ' + fdate(s.dob) : '') + '</div></div></div></td><td>' + esc(s.parent) + '<div class="muted">' + esc(s.phone) + '</div></td><td>' + esc(studentLabel(s)) + '</td><td class="num">' + (a ? inr(a.fee) : '—') + '</td><td class="num">' + (a ? inr(a.paid) : '—') + '</td><td class="num">' + (a ? (a.bal ? '<b style="color:var(--bad)">' + inr(a.bal) + '</b>' : '<span class="badge b-paid">Cleared</span>') : '—') + '</td><td><div class="acts"><button class="btn sm" data-act="new-invoice" data-sid="' + s.id + '">Invoice</button><button class="btn g sm" data-e="' + s.id + '">Edit</button><button class="btn r sm" data-d="' + s.id + '">✕</button></div></td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No students match.</td></tr>') +
       '</tbody></table></div>' : '<div class="card empty"><b>No students yet</b>Add your first student, or create an invoice and save the student from there.<br><br><button class="btn" id="add2">+ Add student</button></div>');
   $('#fl', el).value = st.f;
   $('#q', el).oninput = function (e) { st.t = e.target.value; var p = e.target.selectionStart; vStudents(el); var i = $('#q', el); i.focus(); i.setSelectionRange(p, p); };
@@ -213,18 +221,28 @@ function staffForm(s) {
 }
 
 /* ---------- Packages ---------- */
+var pkgOpen = {};
 function vPackages(el) {
   $('#top-acts').innerHTML = '<button class="btn" id="add">+ Add package</button>';
   $('#add').onclick = function () { db.packages.push(pkg('NEW', 'New package', '', 0, inst(0, 0, 0))); save(); rerender(); };
-  el.innerHTML = '<p class="muted" style="margin-top:-8px">Edit any value and it saves automatically. Invoices already created keep the fees they were made with.</p><div class="grid g2">' + db.packages.map(function (p, pi) {
-    var sum = p.inst.reduce(function (t, i) { return t + num(i.amount); }, 0);
-    return '<div class="card" data-p="' + pi + '"><div class="form" style="margin-bottom:12px">' +
+  var COL = ['#6C4CF1', '#FF7A45', '#14A363', '#2F9BFF', '#E0488B', '#C27A0E'];
+  el.innerHTML = '<div class="hint">✏️ Edit any value — it saves automatically. Invoices already created keep the fees they were made with.</div><div class="grid g2">' + db.packages.map(function (p, pi) {
+    var sum = p.inst.reduce(function (t, i) { return t + num(i.amount); }, 0), ok = sum === num(p.yearly), c = COL[pi % COL.length];
+    var money = function (attrs, v) { return '<span class="money"><i>₹</i><input class="in" type="number" min="0" ' + attrs + ' value="' + esc(v) + '"></span>'; };
+    return '<div class="card pkg" data-p="' + pi + '" style="--c:' + c + '">' +
+      '<div class="pkg-h"><span class="pkg-code">' + esc(p.code || '—') + '</span><div class="sp"><h3>' + esc(p.name) + '</h3><small>' + esc(p.age || 'Age group not set') + ' · ' + esc(p.year || '') + '</small></div><div class="pkg-fee"><small>Yearly fee</small><b>' + inr(p.yearly) + '</b></div></div>' +
+      '<div class="pkg-split">' + (sum ? p.inst.map(function (it) { return '<span style="flex:' + Math.max(num(it.amount), 0.0001) + '" title="' + esc(it.label) + ' · ' + inr(it.amount) + '"></span>'; }).join('') : '<span style="flex:1;opacity:.2"></span>') + '</div>' +
+      '<details class="pkg-edit"' + (pkgOpen[pi] ? ' open' : '') + ' data-open="' + pi + '"><summary>Program details</summary><div class="form">' +
       field({ n: 'name', l: 'Program name' }, p.name) + field({ n: 'code', l: 'Short code' }, p.code) + field({ n: 'age', l: 'Age group' }, p.age) + field({ n: 'year', l: 'Academic year' }, p.year) +
-      field({ n: 'yearly', l: 'Yearly fee (₹)', type: 'number' }, p.yearly) + '<label>Half payments (due dates)<div class="row" style="flex-wrap:nowrap"><input class="in" type="date" data-h="0" value="' + esc(p.half[0]) + '"><input class="in" type="date" data-h="1" value="' + esc(p.half[1]) + '"></div></label></div>' +
-      '<div class="tbl-w"><table class="tbl" style="min-width:0"><thead><tr><th>Installment</th><th>Due date</th><th class="num">Amount</th><th></th></tr></thead><tbody>' +
-      p.inst.map(function (it, ii) { return '<tr><td><input class="in" data-i="' + ii + '" data-k="label" value="' + esc(it.label) + '"></td><td><input class="in" type="date" data-i="' + ii + '" data-k="due" value="' + esc(it.due) + '"></td><td><input class="in" type="number" data-i="' + ii + '" data-k="amount" value="' + esc(it.amount) + '" style="text-align:right"></td><td><button class="btn g sm" data-ri="' + ii + '">✕</button></td></tr>'; }).join('') +
-      '</tbody></table></div><div class="row" style="margin-top:10px"><button class="btn g sm" data-ai>+ Installment</button><span class="sp"></span><span class="badge ' + (sum === num(p.yearly) ? 'b-paid">Installments = yearly fee ✓' : 'b-unpaid">Installments total ' + inr(sum) + ' ≠ ' + inr(p.yearly)) + '</span><button class="btn r sm" data-dp>Delete</button></div></div>';
+      '<label class="full">Yearly fee' + money('name="yearly"', p.yearly) + '</label></div></details>' +
+      '<div class="pkg-t">Installments</div>' +
+      p.inst.map(function (it, ii) { return '<div class="irow"><span class="ino">' + (ii + 1) + '</span><input class="in" data-i="' + ii + '" data-k="label" value="' + esc(it.label) + '" placeholder="Label"><input class="in" type="date" data-i="' + ii + '" data-k="due" value="' + esc(it.due) + '">' + money('data-i="' + ii + '" data-k="amount"', it.amount) + '<button class="btn g ic sm" data-ri="' + ii + '" title="Remove">✕</button></div>'; }).join('') +
+      '<div class="irow tot"><span></span><b>Total</b><span></span><b class="' + (ok ? 'ok' : 'bad') + '">' + inr(sum) + '</b><span></span></div>' +
+      '<div class="pkg-t">Half payments <span class="muted">· 2 × ' + inr(Math.ceil(num(p.yearly) / 2)) + '</span></div>' +
+      '<div class="halfs"><label>1st half due<input class="in" type="date" data-h="0" value="' + esc(p.half[0]) + '"></label><label>2nd half due<input class="in" type="date" data-h="1" value="' + esc(p.half[1]) + '"></label></div>' +
+      '<div class="pkg-f"><button class="btn g sm" data-ai>+ Installment</button><span class="sp"></span><span class="badge ' + (ok ? 'b-paid">Matches yearly fee' : 'b-unpaid">Off by ' + inr(Math.abs(num(p.yearly) - sum))) + '</span><button class="btn r sm" data-dp>Delete</button></div></div>';
   }).join('') + '</div>';
+  $$('[data-open]', el).forEach(function (d) { d.ontoggle = function () { pkgOpen[d.dataset.open] = d.open; }; });
   $$('[data-p]', el).forEach(function (card) {
     var p = db.packages[+card.dataset.p];
     $$('[name]', card).forEach(function (i) { i.onchange = function () { p[i.name] = i.name === 'yearly' ? num(i.value) : i.value; save(); rerender(); }; });
@@ -239,7 +257,7 @@ function vPackages(el) {
 /* ---------- Day care ---------- */
 function vDaycare(el) {
   var D = db.daycare;
-  el.innerHTML = '<p class="muted" style="margin-top:-8px">Monthly fee by hours per day. Edit any cell — it saves automatically.</p><div class="tbl-w"><table class="tbl"><thead><tr><th>Hours / day</th>' + D.cats.map(function (c, ci) { return '<th><div class="row" style="flex-wrap:nowrap"><input class="in" data-cn="' + ci + '" value="' + esc(c.name) + '" style="min-width:150px;text-transform:none;font-weight:800"><button class="btn g sm" data-cd="' + ci + '" title="Remove column">✕</button></div></th>'; }).join('') + '<th></th></tr></thead><tbody>' +
+  el.innerHTML = '<div class="hint">🕒 Monthly fee (₹) by hours per day. Click any cell to edit — it saves automatically.</div><div class="tbl-w"><table class="tbl grid-tbl"><thead><tr><th>Hours / day</th>' + D.cats.map(function (c, ci) { return '<th><div class="row" style="flex-wrap:nowrap"><input class="in" data-cn="' + ci + '" value="' + esc(c.name) + '" style="min-width:150px;text-transform:none;font-weight:800"><button class="btn g sm" data-cd="' + ci + '" title="Remove column">✕</button></div></th>'; }).join('') + '<th></th></tr></thead><tbody>' +
     D.rows.map(function (r, ri) { return '<tr><td><input class="in" type="number" data-rh="' + ri + '" value="' + esc(r.hours) + '" style="max-width:90px"></td>' + D.cats.map(function (c) { return '<td><input class="in" type="number" data-r="' + ri + '" data-c="' + c.id + '" value="' + esc(r.fees[c.id]) + '" style="text-align:right"></td>'; }).join('') + '<td><button class="btn g sm" data-rd="' + ri + '">✕</button></td></tr>'; }).join('') +
     '</tbody></table></div><div class="row" style="margin-top:12px"><button class="btn g" id="ar">+ Add hours row</button><button class="btn g" id="ac">+ Add category</button></div>';
   $$('[data-r]', el).forEach(function (i) { i.onchange = function () { D.rows[+i.dataset.r].fees[i.dataset.c] = num(i.value); save(); }; });
