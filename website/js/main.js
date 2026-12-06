@@ -249,6 +249,15 @@
     lb.addEventListener('touchend', function (e) { var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); });
   }
 
+  /* ---------- BLOOM kit tabs ---------- */
+  var kitTabs = $$('.kit-tabs button');
+  kitTabs.forEach(function (b) {
+    b.addEventListener('click', function () {
+      kitTabs.forEach(function (o) { o.setAttribute('aria-selected', String(o === b)); });
+      $$('.kit-p').forEach(function (p) { p.hidden = p.dataset.panel !== b.dataset.kit; });
+    });
+  });
+
   /* footer year */
   $$('[data-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
 })();
