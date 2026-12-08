@@ -16,22 +16,22 @@
 <div class="lock" id="lock">
   <form class="lock-card" id="lock-form">
     <img src="../assets/logo.png" alt="Little Millennium">
-    <h2 id="lock-title">Admin panel</h2>
-    <p id="lock-sub">Enter your PIN to continue</p>
-    <input class="in pin" id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password" required>
-    <input class="in pin hide" id="pin2" type="password" inputmode="numeric" maxlength="8" placeholder="Repeat PIN" style="margin-top:10px">
-    <p class="muted" id="lock-err" style="color:#D23B3B;min-height:18px;margin:8px 0"></p>
-    <button class="btn" style="width:100%">Unlock</button>
+    <h2 id="lock-title">School dashboard</h2>
+    <p id="lock-sub">Sign in with your school account.</p>
+    <label class="login-field">Username<input class="in" id="username" autocomplete="username" required></label>
+    <label class="login-field">Password<input class="in" id="password" type="password" autocomplete="current-password" required></label>
+    <p class="muted" id="lock-err" role="alert" style="color:#D23B3B;min-height:18px;margin:8px 0"></p>
+    <button class="btn" style="width:100%">Sign in</button>
   </form>
 </div>
 
 <div class="app hide" id="app">
   <aside class="side" id="side">
-    <div class="brand"><img src="../assets/logo.png" alt=""><div><b>Admin</b><small>Saiyed Vasna</small></div></div>
+    <div class="brand"><img src="../assets/logo.png" alt=""><div><b id="account-name">School dashboard</b><small>Saiyed Vasna</small></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="foot">
       <a class="btn g sm" href="../index.html" target="_blank">View website ↗</a>
-      <button class="btn g sm" id="lock-btn" type="button">🔒 Lock</button>
+      <button class="btn g sm" id="lock-btn" type="button">Sign out</button>
     </div>
   </aside>
   <main class="main">

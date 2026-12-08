@@ -1,7 +1,6 @@
-/* Little Millennium · Admin panel (browser-only storage) */
+/* Little Millennium · School administration */
 (function () {
 'use strict';
-var KEY = 'lm-admin-v1';
 var $ = function (s, c) { return (c || document).querySelector(s); };
 var $$ = function (s, c) { return Array.prototype.slice.call((c || document).querySelectorAll(s)); };
 var uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); };
@@ -9,7 +8,7 @@ var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, f
 var num = function (v) { var n = parseFloat(String(v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
 var inr = function (n) { return '₹' + Math.round(num(n)).toLocaleString('en-IN'); };
 var today = function () { return new Date().toISOString().slice(0, 10); };
-var fdate = function (d) { if (!d) return '—'; var x = new Date(d + (d.length === 10 ? 'T00:00:00' : '')); return isNaN(x) ? d : x.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
+var fdate = function (d) { if (!d) return '—'; var x = new Date(d + (d.length === 10 ? 'T00:00:00' : '')); return isNaN(x) ? esc(d) : x.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); };
 var fmonth = function (ym) { if (!ym) return ''; var x = new Date(ym + '-01T00:00:00'); return x.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }); };
 var addMonths = function (ym, k) { var p = ym.split('-'), d = new Date(+p[0], +p[1] - 1 + k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 
@@ -19,7 +18,7 @@ function pkg(code, name, age, yearly, i) { return { id: uid(), year: '2027-28', 
 function defaults() {
   var rows = [[3, 5000, 6000, 5000], [4, 6000, 7000, 6500], [5, 7000, 8000, 7000], [6, 8000, 9000, 8000], [7, 9000, 10000, 9000], [8, 10000, 11000, 10000], [9, 11000, 12000, 12000], [10, 12000, 14000, 13000], [11, 11500, 15000, 14000], [12, 12500, 16000, 15000]];
   return {
-    v: 1, pin: null,
+    v: 1,
     settings: { school: 'Little Millennium Preschool', branch: 'Saiyed Vasna (Vasna–Bhayli)', address: 'No 6, Behind Panchmukhi Hanuman Temple, Saiyed Vasna, Vadodara, Gujarat 390015', phone: '080 7126 5192', email: '', gstin: '', prefix: 'LM', next: 1, footer: 'Fees once paid are non-refundable. Please keep this receipt for your records.' },
     roles: ['Centre Head', 'Class Teacher', 'Assistant Teacher', 'Day Care Caretaker', 'Admin / Accounts', 'Driver', 'Housekeeping', 'Security'],
     packages: [pkg('DR', 'Developing Roots', '2–3 yrs', 56800, inst(20000, 20000, 16800)), pkg('EW', 'Emerging Wings', '3–4 yrs', 60200, inst(25000, 20000, 15200)), pkg('RTF1', 'Ready To Fly I', '4–5 yrs', 62500, inst(25000, 20000, 17500)), pkg('RTF2', 'Ready To Fly II', '5–6 yrs', 65000, inst(25000, 20000, 20000))],
@@ -27,28 +26,99 @@ function defaults() {
     students: [], staff: [], invoices: []
   };
 }
-var db;
-try { db = JSON.parse(localStorage.getItem(KEY)) || defaults(); } catch (e) { db = defaults(); }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { toast('Could not save — browser storage is full or blocked'); } }
+var db, account, revision;
+var writes = Promise.resolve();
+var writeGeneration = 0;
+var sections = { students: ['students'], staff: ['staff', 'roles'], packages: ['packages'],
+  daycare: ['daycare'], invoices: ['invoices'], settings: ['settings'] };
 var byId = function (list, id) { return list.find(function (x) { return x.id === id; }); };
 
-/* ---------- PIN lock (keeps casual visitors out; data never leaves this browser) ---------- */
-function hash(s) { var h = 2166136261; s = 'lm#' + s + '#vasna'; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
-function setupLock() {
-  var first = !db.pin;
-  if (sessionStorage.getItem('lm-admin-ok') === '1' && !first) return unlock();
-  if (first) { $('#lock-title').textContent = 'Create your admin PIN'; $('#lock-sub').textContent = 'Choose a 4–8 digit PIN. You will need it every time you open the admin panel.'; $('#pin2').classList.remove('hide'); $('#lock-form button').textContent = 'Create PIN'; }
-  $('#pin').focus();
-  $('#lock-form').onsubmit = function (e) {
-    e.preventDefault();
-    var p = $('#pin').value.trim(), err = $('#lock-err');
-    if (!/^\d{4,8}$/.test(p)) { err.textContent = 'PIN must be 4–8 digits'; return; }
-    if (first) { if (p !== $('#pin2').value.trim()) { err.textContent = 'PINs do not match'; return; } db.pin = hash(p); save(); }
-    else if (hash(p) !== db.pin) { err.textContent = 'Wrong PIN'; $('#pin').value = ''; return; }
-    sessionStorage.setItem('lm-admin-ok', '1'); unlock();
-  };
+function can(section, edit) {
+  if (!account) return false;
+  return account.admin || account.permissions[section] === 'edit' || (!edit && account.permissions[section] === 'view');
 }
-function unlock() { $('#lock').classList.add('hide'); $('#app').classList.remove('hide'); route(); }
+async function api(path, method, data) {
+  var options = { method: method || 'GET' };
+  if (data !== undefined) {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(data);
+  }
+  var res = await fetch('/api/' + path, options);
+  var result;
+  try { result = await res.json(); }
+  catch (error) { throw new Error('Connect to the school server to use the dashboard.'); }
+  if (!res.ok) throw Object.assign(new Error(result.error), { status: res.status });
+  return result;
+}
+async function loadState() {
+  var state = await api('state');
+  account = state.account;
+  revision = state.revision;
+  db = state.data;
+  if (!db && account.admin) {
+    db = defaults();
+    try { revision = (await api('state', 'PUT', { revision: revision, changes: db, restore: true })).revision; }
+    catch (error) { if (error.status === 409) return loadState(); throw error; }
+  }
+  db = db || defaults();
+  $('#account-name').textContent = account.name;
+  $('#lock').classList.add('hide');
+  $('#app').classList.remove('hide');
+  route();
+}
+function signedOut(message) {
+  writeGeneration++;
+  account = db = null;
+  $('#app').classList.add('hide');
+  $('#view').replaceChildren();
+  $('#modals').replaceChildren();
+  $('#print-root').replaceChildren();
+  $('#lock').classList.remove('hide');
+  $('#password').value = '';
+  $('#lock-err').textContent = message || '';
+}
+function save(options) {
+  options = options || {};
+  var scope = options.scope || activeView;
+  var restore = options.restore === true;
+  if (!can(scope, true) || (!restore && !Object.hasOwn(sections, scope))) return Promise.resolve(false);
+  var changes = restore ? db : Object.fromEntries(sections[scope].map(function (key) { return [key, db[key]]; }));
+  if (options.createInvoice && can('students', true)) changes.students = db.students;
+  var snapshot = structuredClone(changes);
+  var generation = writeGeneration;
+  var task = writes.then(async function () {
+    if (!account || generation !== writeGeneration) return false;
+    try {
+      revision = (await api('state', 'PUT', { scope: scope, revision: revision, changes: snapshot,
+        restore: restore, createInvoice: options.createInvoice })).revision;
+      return true;
+    } catch (error) {
+      writeGeneration++;
+      $('#modals').replaceChildren();
+      try { await loadState(); }
+      catch (_) { signedOut(error.message); }
+      toast(error.message);
+      return false;
+    }
+  });
+  writes = task;
+  return task;
+}
+function setupLock() {
+  $('#lock-form').onsubmit = async function (e) {
+    e.preventDefault();
+    var button = $('#lock-form button');
+    button.disabled = true;
+    $('#lock-err').textContent = '';
+    try {
+      await api('login', 'POST', { username: $('#username').value, password: $('#password').value });
+      $('#password').value = '';
+      await loadState();
+    } catch (error) { signedOut(error.message); }
+    finally { button.disabled = false; }
+  };
+  loadState().catch(function (error) { if (error.status !== 401) signedOut(error.message); });
+}
 
 /* ---------- UI helpers ---------- */
 function toast(msg) { var t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2400); }
@@ -71,7 +141,7 @@ function field(f, v) {
 }
 function readForm(root) { var o = {}; $$('[name]', root).forEach(function (el) { o[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim(); }); return o; }
 function confirmDel(what, fn) { var m = modal('Delete ' + what + '?', '<p>This cannot be undone.</p>', '<button class="btn g" data-x>Cancel</button><button class="btn r" id="yes">Delete</button>', 420); $('#yes', m).onclick = function () { fn(); m.remove(); }; }
-function badge(st) { return '<span class="badge b-' + st + '">' + ({ paid: 'Paid', unpaid: 'Unpaid', partial: 'Part paid' }[st] || st) + '</span>'; }
+function badge(st) { return '<span class="badge b-' + esc(st) + '">' + ({ paid: 'Paid', unpaid: 'Unpaid', partial: 'Part paid' }[st] || esc(st)) + '</span>'; }
 function words(n) {
   n = Math.round(n); if (!n) return 'Zero';
   var a = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'], b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
@@ -109,20 +179,61 @@ var IC = {
   invoices: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-var VIEWS = { dashboard: ['Dashboard', vDash], students: ['Students', vStudents], staff: ['Staff & roles', vStaff], packages: ['Fee packages', vPackages], daycare: ['Day care fees', vDaycare], invoices: ['Invoices', vInvoices], settings: ['Settings', vSettings] };
-$('#nav').innerHTML = Object.keys(VIEWS).map(function (k) { return '<a href="#' + k + '" data-v="' + k + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC[k] + '</svg>' + VIEWS[k][0] + '</a>'; }).join('');
-var q = {}; // per-view search state
+var VIEWS = { dashboard: ['Dashboard', vDash], students: ['Students', vStudents], staff: ['Staff & roles', vStaff], packages: ['Fee packages', vPackages], daycare: ['Day care fees', vDaycare], invoices: ['Invoices', vInvoices], accounts: ['Login accounts', vAccounts], settings: ['Settings', vSettings] };
+IC.accounts = IC.students;
+var activeView;
+var q = {};
+function renderReadOnly(section, el) {
+  if (can(section, true)) return;
+  $('#top-acts').replaceChildren();
+  var selectors = {
+    students: '[data-e], [data-d], #add2',
+    staff: '[data-e], [data-d], [data-rd], #rf',
+    packages: '[data-ri], [data-ai], [data-dp]',
+    daycare: '[data-cd], [data-rd], #ar, #ac',
+    invoices: '[data-ip], [data-id]'
+  };
+  $$(selectors[section] || '[data-unused]', el).forEach(function (node) { node.remove(); });
+  if (section === 'packages' || section === 'daycare') {
+    $$('input', el).forEach(function (input) { input.readOnly = true; input.onchange = null; });
+    $('.hint', el).textContent = section === 'packages'
+      ? 'View only · Annual fees, installment amounts and due dates.'
+      : 'View only · Monthly fee (₹) by hours per day.';
+  }
+}
 function route() {
-  var v = (location.hash || '#dashboard').slice(1); if (!VIEWS[v]) v = 'dashboard';
-  $$('#nav a').forEach(function (a) { a.classList.toggle('on', a.dataset.v === v); });
-  $('#title').textContent = VIEWS[v][0]; $('#top-acts').innerHTML = ''; $('#side').classList.remove('open');
-  VIEWS[v][1]($('#view'));
+  if (!account || !db) return;
+  var v = location.hash.slice(1) || 'dashboard';
+  activeView = Object.hasOwn(VIEWS, v) && can(v) ? v : 'dashboard';
+  $('#nav').innerHTML = Object.keys(VIEWS).filter(function (k) { return k === 'dashboard' || can(k); }).map(function (k) {
+    return '<a href="#' + k + '" class="' + (k === activeView ? 'on' : '') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + IC[k] + '</svg>' + VIEWS[k][0] + '</a>';
+  }).join('');
+  $('#title').textContent = VIEWS[activeView][0];
+  $('#top-acts').innerHTML = '';
+  $('#side').classList.remove('open');
+  $('.top [data-act="new-invoice"]').classList.toggle('hide', !can('invoices', true));
+  var el = $('#view');
+  if (activeView === 'dashboard' && !account.admin) {
+    el.innerHTML = '<div class="card"><h3>Welcome, ' + esc(account.name) + '</h3><p>' +
+      (Object.keys(VIEWS).some(function (key) { return can(key); }) ? 'Choose an available section from the menu.' : 'Ask the administrator to assign access for your account.') + '</p></div>';
+    return;
+  }
+  VIEWS[activeView][1](el);
+  renderReadOnly(activeView, el);
 }
 function rerender() { route(); }
 addEventListener('hashchange', route);
 $('#menu').onclick = function () { $('#side').classList.toggle('open'); };
-$('#lock-btn').onclick = function () { sessionStorage.removeItem('lm-admin-ok'); location.reload(); };
-document.addEventListener('click', function (e) { var b = e.target.closest('[data-act="new-invoice"]'); if (b) invoiceForm(b.dataset.sid); });
+$('#lock-btn').onclick = async function () {
+  try { await writes; await api('logout', 'POST'); signedOut(); }
+  catch (error) { toast(error.message); }
+};
+document.addEventListener('click', function (e) { var b = e.target.closest('[data-act="new-invoice"]'); if (b && can('invoices', true)) invoiceForm(b.dataset.sid); });
+window.addEventListener('focus', async function () {
+  if (!account) return;
+  try { await api('state'); }
+  catch (error) { if (error.status === 401) signedOut(error.message); }
+});
 
 /* ---------- Dashboard ---------- */
 function vDash(el) {
@@ -169,6 +280,7 @@ function studentFields() {
 }
 function toggleEnrol(root) { var t = $('[name=type]', root).value; $('[name=pkgId]', root).closest('label').style.display = t === 'daycare' ? 'none' : ''; ['dcCat', 'dcHours'].forEach(function (n) { $('[name=' + n + ']', root).closest('label').style.display = t === 'preschool' ? 'none' : ''; }); }
 function studentForm(s, done) {
+  if (!can('students', true)) return;
   var m = modal(s ? 'Edit student' : 'Add student', '<form class="form" id="sf">' + studentFields().map(function (f) { return field(f, s && s[f.n]); }).join('') + '</form>', '<button class="btn g" data-x>Cancel</button><button class="btn" id="sv">Save student</button>', 720);
   var f = $('#sf', m); toggleEnrol(f); $('[name=type]', f).onchange = function () { toggleEnrol(f); };
   $('#sv', m).onclick = function () {
@@ -177,7 +289,7 @@ function studentForm(s, done) {
     if (d.type !== 'daycare' && !d.pkgId) { toast('Select a program'); return; }
     if (d.type !== 'preschool' && (!d.dcCat || !d.dcHours)) { toast('Select day care category and hours'); return; }
     if (s) Object.assign(s, d); else { s = Object.assign({ id: uid(), created: today() }, d); db.students.push(s); }
-    save(); m.remove(); toast('Student saved'); done ? done(s) : rerender();
+    save({ scope: 'students' }); m.remove(); toast('Student saved'); done ? done(s) : rerender();
   };
 }
 function vStudents(el) {
@@ -188,13 +300,14 @@ function vStudents(el) {
     if (st.f === 'all') return true; if (st.f === 'left') return s.status === 'Left'; if (st.f === 'daycare') return s.type !== 'preschool' && s.status !== 'Left';
     return s.pkgId === st.f && s.type !== 'daycare' && s.status !== 'Left';
   });
-  el.innerHTML = '<div class="toolbar"><input class="in" id="q" placeholder="Search name, parent or mobile…" value="' + esc(st.t) + '"><select class="in" id="fl" style="max-width:240px"><option value="all">All students</option>' + db.packages.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '<option value="daycare">Day care</option><option value="left">Left</option></select></div>' +
+  el.innerHTML = '<div class="toolbar"><input class="in" id="q" placeholder="Search name, parent or mobile…" value="' + esc(st.t) + '"><select class="in" id="fl" style="max-width:240px"><option value="all">All students</option>' + db.packages.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') + '<option value="daycare">Day care</option><option value="left">Left</option></select></div>' +
     (db.students.length ? '<div class="tbl-w"><table class="tbl"><thead><tr><th>Student</th><th>Parent</th><th>Enrolled for</th><th class="num">Package fee</th><th class="num">Paid</th><th class="num">Balance</th><th></th></tr></thead><tbody>' +
-      (list.map(function (s) { var a = pkgAccount(s); return '<tr><td><div class="who"><span class="av">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span><div><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '<div class="muted">' + (s.dob ? 'DOB ' + fdate(s.dob) : '') + '</div></div></div></td><td>' + esc(s.parent) + '<div class="muted">' + esc(s.phone) + '</div></td><td>' + esc(studentLabel(s)) + '</td><td class="num">' + (a ? inr(a.fee) : '—') + '</td><td class="num">' + (a ? inr(a.paid) : '—') + '</td><td class="num">' + (a ? (a.bal ? '<b style="color:var(--bad)">' + inr(a.bal) + '</b>' : '<span class="badge b-paid">Cleared</span>') : '—') + '</td><td><div class="acts"><button class="btn sm" data-act="new-invoice" data-sid="' + s.id + '">Invoice</button><button class="btn g sm" data-e="' + s.id + '">Edit</button><button class="btn r sm" data-d="' + s.id + '">✕</button></div></td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No students match.</td></tr>') +
+      (list.map(function (s) { var a = can('packages') && can('invoices') ? pkgAccount(s) : null; return '<tr><td><div class="who"><span class="av">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span><div><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '<div class="muted">' + (s.dob ? 'DOB ' + fdate(s.dob) : '') + '</div></div></div></td><td>' + esc(s.parent) + '<div class="muted">' + esc(s.phone) + '</div></td><td>' + esc(studentLabel(s)) + '</td><td class="num">' + (a ? inr(a.fee) : '—') + '</td><td class="num">' + (a ? inr(a.paid) : '—') + '</td><td class="num">' + (a ? (a.bal ? '<b style="color:var(--bad)">' + inr(a.bal) + '</b>' : '<span class="badge b-paid">Cleared</span>') : '—') + '</td><td><div class="acts"><button class="btn sm" data-act="new-invoice" data-sid="' + esc(s.id) + '">Invoice</button><button class="btn g sm" data-e="' + esc(s.id) + '">Edit</button><button class="btn r sm" data-d="' + esc(s.id) + '">✕</button></div></td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No students match.</td></tr>') +
       '</tbody></table></div>' : '<div class="card empty"><b>No students yet</b>Add your first student, or create an invoice and save the student from there.<br><br><button class="btn" id="add2">+ Add student</button></div>');
   $('#fl', el).value = st.f;
-  $('#q', el).oninput = function (e) { st.t = e.target.value; var p = e.target.selectionStart; vStudents(el); var i = $('#q', el); i.focus(); i.setSelectionRange(p, p); };
-  $('#fl', el).onchange = function (e) { st.f = e.target.value; vStudents(el); };
+  if (!can('invoices', true)) $$('[data-act="new-invoice"]', el).forEach(function (button) { button.remove(); });
+  $('#q', el).oninput = function (e) { st.t = e.target.value; var p = e.target.selectionStart; vStudents(el); renderReadOnly('students', el); var i = $('#q', el); i.focus(); i.setSelectionRange(p, p); };
+  $('#fl', el).onchange = function (e) { st.f = e.target.value; vStudents(el); renderReadOnly('students', el); };
   var a2 = $('#add2', el); a2 && (a2.onclick = function () { studentForm(); });
   $$('[data-e]', el).forEach(function (b) { b.onclick = function () { studentForm(byId(db.students, b.dataset.e)); }; });
   $$('[data-d]', el).forEach(function (b) { b.onclick = function () { confirmDel('student', function () { db.students = db.students.filter(function (x) { return x.id !== b.dataset.d; }); save(); rerender(); }); }; });
@@ -204,7 +317,7 @@ function vStudents(el) {
 function vStaff(el) {
   $('#top-acts').innerHTML = '<button class="btn" id="add">+ Add staff</button>'; $('#add').onclick = function () { staffForm(); };
   el.innerHTML = '<div class="grid" style="grid-template-columns:minmax(0,1fr) 300px;align-items:start" id="sg"><div>' +
-    (db.staff.length ? '<div class="tbl-w"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Contact</th><th>Joined</th><th class="num">Salary / month</th><th></th></tr></thead><tbody>' + db.staff.map(function (s) { return '<tr><td><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '</td><td><span class="badge b-p">' + esc(s.role) + '</span></td><td>' + esc(s.phone) + '<div class="muted">' + esc(s.email) + '</div></td><td>' + fdate(s.joined) + '</td><td class="num">' + (s.salary ? inr(s.salary) : '—') + '</td><td><div class="acts"><button class="btn g sm" data-e="' + s.id + '">Edit</button><button class="btn r sm" data-d="' + s.id + '">✕</button></div></td></tr>'; }).join('') + '</tbody></table></div>'
+    (db.staff.length ? '<div class="tbl-w"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th>Contact</th><th>Joined</th><th class="num">Salary / month</th><th></th></tr></thead><tbody>' + db.staff.map(function (s) { return '<tr><td><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '</td><td><span class="badge b-p">' + esc(s.role) + '</span></td><td>' + esc(s.phone) + '<div class="muted">' + esc(s.email) + '</div></td><td>' + fdate(s.joined) + '</td><td class="num">' + (s.salary ? inr(s.salary) : '—') + '</td><td><div class="acts"><button class="btn g sm" data-e="' + esc(s.id) + '">Edit</button><button class="btn r sm" data-d="' + esc(s.id) + '">✕</button></div></td></tr>'; }).join('') + '</tbody></table></div>'
       : '<div class="card empty"><b>No staff yet</b>Add teachers, caretakers and other staff with their roles.</div>') +
     '</div><div class="card"><h3>Roles</h3>' + db.roles.map(function (r, i) { var n = db.staff.filter(function (s) { return s.role === r; }).length; return '<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--line)"><span>' + esc(r) + '</span><span class="sp"></span><span class="badge b-n">' + n + '</span><button class="btn g sm" data-rd="' + i + '" title="Remove role">✕</button></div>'; }).join('') +
     '<form class="row" id="rf" style="margin-top:12px"><input class="in" id="rn" placeholder="New role" style="flex:1"><button class="btn sm">Add</button></form></div></div>';
@@ -217,7 +330,7 @@ function vStaff(el) {
 function staffForm(s) {
   var F = [{ n: 'name', l: 'Full name', req: 1 }, { n: 'role', l: 'Role', type: 'select', req: 1, ph: 'Select role', opts: db.roles }, { n: 'phone', l: 'Mobile', type: 'tel' }, { n: 'email', l: 'Email', type: 'email' }, { n: 'joined', l: 'Joining date', type: 'date', def: today() }, { n: 'salary', l: 'Salary / month (₹)', type: 'number' }, { n: 'qual', l: 'Qualification' }, { n: 'status', l: 'Status', type: 'select', opts: ['Active', 'Left'], def: 'Active' }, { n: 'notes', l: 'Notes', type: 'textarea', full: 1 }];
   var m = modal(s ? 'Edit staff' : 'Add staff', '<form class="form" id="ff">' + F.map(function (f) { return field(f, s && s[f.n]); }).join('') + '</form>', '<button class="btn g" data-x>Cancel</button><button class="btn" id="sv">Save</button>');
-  $('#sv', m).onclick = function () { var d = readForm($('#ff', m)); if (!d.name || !d.role) return toast('Name and role are required'); if (s) Object.assign(s, d); else db.staff.push(Object.assign({ id: uid() }, d)); save(); m.remove(); toast('Staff saved'); rerender(); };
+  $('#sv', m).onclick = function () { var d = readForm($('#ff', m)); if (!d.name || !d.role) return toast('Name and role are required'); if (s) Object.assign(s, d); else db.staff.push(Object.assign({ id: uid() }, d)); save({ scope: 'staff' }); m.remove(); toast('Staff saved'); rerender(); };
 }
 
 /* ---------- Packages ---------- */
@@ -258,7 +371,7 @@ function vPackages(el) {
 function vDaycare(el) {
   var D = db.daycare;
   el.innerHTML = '<div class="hint">🕒 Monthly fee (₹) by hours per day. Click any cell to edit — it saves automatically.</div><div class="tbl-w"><table class="tbl grid-tbl"><thead><tr><th>Hours / day</th>' + D.cats.map(function (c, ci) { return '<th><div class="row" style="flex-wrap:nowrap"><input class="in" data-cn="' + ci + '" value="' + esc(c.name) + '" style="min-width:150px;text-transform:none;font-weight:800"><button class="btn g sm" data-cd="' + ci + '" title="Remove column">✕</button></div></th>'; }).join('') + '<th></th></tr></thead><tbody>' +
-    D.rows.map(function (r, ri) { return '<tr><td><input class="in" type="number" data-rh="' + ri + '" value="' + esc(r.hours) + '" style="max-width:90px"></td>' + D.cats.map(function (c) { return '<td><input class="in" type="number" data-r="' + ri + '" data-c="' + c.id + '" value="' + esc(r.fees[c.id]) + '" style="text-align:right"></td>'; }).join('') + '<td><button class="btn g sm" data-rd="' + ri + '">✕</button></td></tr>'; }).join('') +
+    D.rows.map(function (r, ri) { return '<tr><td><input class="in" type="number" data-rh="' + ri + '" value="' + esc(r.hours) + '" style="max-width:90px"></td>' + D.cats.map(function (c) { return '<td><input class="in" type="number" data-r="' + ri + '" data-c="' + esc(c.id) + '" value="' + esc(r.fees[c.id]) + '" style="text-align:right"></td>'; }).join('') + '<td><button class="btn g sm" data-rd="' + ri + '">✕</button></td></tr>'; }).join('') +
     '</tbody></table></div><div class="row" style="margin-top:12px"><button class="btn g" id="ar">+ Add hours row</button><button class="btn g" id="ac">+ Add category</button></div>';
   $$('[data-r]', el).forEach(function (i) { i.onchange = function () { D.rows[+i.dataset.r].fees[i.dataset.c] = num(i.value); save(); }; });
   $$('[data-rh]', el).forEach(function (i) { i.onchange = function () { D.rows[+i.dataset.rh].hours = num(i.value); D.rows.sort(function (a, b) { return a.hours - b.hours; }); save(); rerender(); }; });
@@ -271,9 +384,9 @@ function vDaycare(el) {
 
 /* ---------- Invoices ---------- */
 function invTable(list) {
-  if (!list.length) return '<div class="empty"><b>No invoices yet</b>Click “+ New invoice” to create one.</div>';
+  if (!list.length) return '<div class="empty"><b>No invoices to display</b></div>';
   return '<div class="tbl-w"><table class="tbl"><thead><tr><th>Invoice</th><th>Date</th><th>Student</th><th>For</th><th class="num">Total</th><th class="num">Received</th><th>Status</th><th></th></tr></thead><tbody>' + list.map(function (i) {
-    return '<tr><td><b>' + esc(i.no) + '</b></td><td>' + fdate(i.date) + '</td><td>' + esc(i.student.name) + '<div class="muted">' + esc(i.student.parent) + '</div></td><td>' + esc(i.forText) + '</td><td class="num">' + inr(i.total) + '</td><td class="num">' + inr(i.received) + '</td><td>' + badge(i.status) + '</td><td><div class="acts"><button class="btn sm" data-iv="' + i.id + '">View</button>' + (i.status !== 'paid' ? '<button class="btn y sm" data-ip="' + i.id + '">Payment</button>' : '') + '<button class="btn r sm" data-id="' + i.id + '">✕</button></div></td></tr>';
+    return '<tr><td><b>' + esc(i.no) + '</b></td><td>' + fdate(i.date) + '</td><td>' + esc(i.student.name) + '<div class="muted">' + esc(i.student.parent) + '</div></td><td>' + esc(i.forText) + '</td><td class="num">' + inr(i.total) + '</td><td class="num">' + inr(i.received) + '</td><td>' + badge(i.status) + '</td><td><div class="acts"><button class="btn sm" data-iv="' + esc(i.id) + '">View</button>' + (can('invoices', true) && i.status !== 'paid' ? '<button class="btn y sm" data-ip="' + esc(i.id) + '">Payment</button>' : '') + '<button class="btn r sm" data-id="' + esc(i.id) + '">✕</button></div></td></tr>';
   }).join('') + '</tbody></table></div>';
 }
 function bindInvTable(el) {
@@ -287,19 +400,21 @@ function vInvoices(el) {
   var tot = list.reduce(function (a, i) { a[0] += invTotal(i); a[1] += invPaid(i); return a; }, [0, 0]);
   el.innerHTML = '<div class="toolbar"><input class="in" id="q" placeholder="Search invoice no., student, parent…" value="' + esc(st.t) + '"><div class="seg" id="sf">' + [['all', 'All'], ['paid', 'Paid'], ['partial', 'Part paid'], ['unpaid', 'Unpaid']].map(function (x) { return '<button data-f="' + x[0] + '" class="' + (st.f === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
     '<div class="row muted" style="margin-bottom:10px">' + list.length + ' invoices · Billed ' + inr(tot[0]) + ' · Received ' + inr(tot[1]) + ' · Pending ' + inr(tot[0] - tot[1]) + '</div>' + invTable(list);
-  $('#q', el).oninput = function (e) { st.t = e.target.value; var p = e.target.selectionStart; vInvoices(el); var i = $('#q', el); i.focus(); i.setSelectionRange(p, p); };
-  $$('[data-f]', el).forEach(function (b) { b.onclick = function () { st.f = b.dataset.f; vInvoices(el); }; });
+  $('#q', el).oninput = function (e) { st.t = e.target.value; var p = e.target.selectionStart; vInvoices(el); renderReadOnly('invoices', el); var i = $('#q', el); i.focus(); i.setSelectionRange(p, p); };
+  $$('[data-f]', el).forEach(function (b) { b.onclick = function () { st.f = b.dataset.f; vInvoices(el); renderReadOnly('invoices', el); }; });
   bindInvTable(el);
 }
 function payForm(i) {
+  if (!can('invoices', true) || !i) return;
   var due = invTotal(i) - invPaid(i);
   var m = modal('Record payment · ' + i.no, '<div class="sum" style="margin-bottom:14px"><div><span>Invoice total</span><b>' + inr(i.total) + '</b></div><div><span>Received so far</span><b>' + inr(i.received) + '</b></div><div><span>Balance</span><b>' + inr(due) + '</b></div></div><div class="form">' +
     field({ n: 'amt', l: 'Amount received now (₹)', type: 'number' }, due) + field({ n: 'mode', l: 'Payment mode', type: 'select', opts: ['Cash', 'UPI', 'Bank transfer', 'Cheque', 'Card'] }, i.mode) + field({ n: 'ref', l: 'Reference / UTR / cheque no.' }, '') + '</div>', '<button class="btn g" data-x>Cancel</button><button class="btn" id="sv">Save payment</button>', 480);
-  $('#sv', m).onclick = function () { var d = readForm(m), a = num(d.amt); if (a <= 0) return toast('Enter an amount'); i.received = Math.min(invTotal(i), invPaid(i) + a); i.mode = d.mode; if (d.ref) i.ref = (i.ref ? i.ref + ', ' : '') + d.ref; i.status = i.received >= invTotal(i) ? 'paid' : 'partial'; i.payments = (i.payments || []).concat([{ date: today(), amt: a, mode: d.mode, ref: d.ref }]); save(); m.remove(); toast('Payment recorded'); rerender(); };
+  $('#sv', m).onclick = function () { var d = readForm(m), a = num(d.amt); if (a <= 0) return toast('Enter an amount'); i.received = Math.min(invTotal(i), invPaid(i) + a); i.mode = d.mode; if (d.ref) i.ref = (i.ref ? i.ref + ', ' : '') + d.ref; i.status = i.received >= invTotal(i) ? 'paid' : 'partial'; i.payments = (i.payments || []).concat([{ date: today(), amt: a, mode: d.mode, ref: d.ref }]); save({ scope: 'invoices' }); m.remove(); toast('Payment recorded'); rerender(); };
 }
 
 /* invoice builder */
 function invoiceForm(sid) {
+  if (!can('invoices', true)) return;
   var s0 = sid ? byId(db.students, sid) : null;
   var f = { mode: s0 ? 'existing' : (db.students.length ? 'existing' : 'new'), sid: s0 ? s0.id : '', s: { name: '', parent: '', phone: '', email: '', address: '' }, saveStu: true,
     kind: 'package', pkgId: db.packages[0] && db.packages[0].id, plan: 'inst', parts: [], dcCat: db.daycare.cats[0] && db.daycare.cats[0].id, dcHours: db.daycare.rows[0] && db.daycare.rows[0].hours, dcMonths: 1, dcFrom: today().slice(0, 7),
@@ -346,17 +461,17 @@ function invoiceForm(sid) {
     var p = byId(db.packages, f.pkgId), done = f.mode === 'existing' && f.sid && p ? invoicedParts(f.sid, p.id) : { full: {}, half: {}, inst: {} };
     var h = '<div class="form">';
     h += '<div class="sec-t" style="border:none;margin:0;padding:0">1 · Student</div><div class="full">' + seg('mode', [['existing', 'Existing student'], ['new', 'New / walk-in']]) + '</div>';
-    if (f.mode === 'existing') h += '<label class="full">Select student<select class="in" data-k="sid"><option value="">— Choose a student —</option>' + db.students.filter(function (s) { return s.status !== 'Left'; }).map(function (s) { return '<option value="' + s.id + '"' + (s.id === f.sid ? ' selected' : '') + '>' + esc(s.name) + ' · ' + esc(s.parent) + ' · ' + esc(studentLabel(s)) + '</option>'; }).join('') + '</select></label>';
+    if (f.mode === 'existing') h += '<label class="full">Select student<select class="in" data-k="sid"><option value="">— Choose a student —</option>' + db.students.filter(function (s) { return s.status !== 'Left'; }).map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === f.sid ? ' selected' : '') + '>' + esc(s.name) + ' · ' + esc(s.parent) + ' · ' + esc(studentLabel(s)) + '</option>'; }).join('') + '</select></label>';
     else h += ['name|Child\'s name *', 'parent|Parent name *', 'phone|Mobile *', 'email|Email', 'address|Address'].map(function (x) { var a = x.split('|'); return '<label' + (a[0] === 'address' ? ' class="full"' : '') + '>' + a[1] + '<input class="in" data-s="' + a[0] + '" value="' + esc(f.s[a[0]]) + '"' + (a[0] === 'phone' ? ' inputmode="numeric" maxlength="10"' : '') + '></label>'; }).join('') + '<label class="chk full' + (f.saveStu ? ' on' : '') + '"><input type="checkbox" data-k="saveStu"' + (f.saveStu ? ' checked' : '') + '> Also save to Students list</label>';
     h += '<div class="sec-t">2 · Fees</div><div class="full">' + seg('kind', [['package', 'Preschool package'], ['daycare', 'Day care only'], ['both', 'Package + Day care'], ['other', 'Other charges']]) + '</div>';
     if ((f.kind === 'package' || f.kind === 'both') && p) {
-      h += '<label>Program<select class="in" data-k="pkgId">' + db.packages.map(function (x) { return '<option value="' + x.id + '"' + (x.id === f.pkgId ? ' selected' : '') + '>' + esc(x.name) + ' · ' + esc(x.year) + ' · ' + inr(x.yearly) + '/yr</option>'; }).join('') + '</select></label><div class="fl">Payment plan' + seg('plan', [['full', 'Full'], ['half', 'Half (2 parts)'], ['inst', 'Installments']]) + '</div>';
+      h += '<label>Program<select class="in" data-k="pkgId">' + db.packages.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === f.pkgId ? ' selected' : '') + '>' + esc(x.name) + ' · ' + esc(x.year) + ' · ' + inr(x.yearly) + '/yr</option>'; }).join('') + '</select></label><div class="fl">Payment plan' + seg('plan', [['full', 'Full'], ['half', 'Half (2 parts)'], ['inst', 'Installments']]) + '</div>';
       var opts = f.plan === 'full' ? [{ k: 0, t: 'Full yearly fee', a: p.yearly }] : f.plan === 'half' ? [0, 1].map(function (k) { var h1 = Math.ceil(p.yearly / 2); return { k: k, t: 'Half ' + (k + 1) + ' · due ' + fdate(p.half[k]), a: k ? p.yearly - h1 : h1 }; }) : p.inst.map(function (it, k) { return { k: k, t: it.label + ' · due ' + fdate(it.due), a: it.amount }; });
       h += '<div class="full fl">This invoice covers<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px">' + opts.map(function (o) { var on = f.parts.indexOf(o.k) >= 0, d = done[f.plan][o.k]; return '<label class="chk' + (on ? ' on' : '') + '"><input type="checkbox" data-part="' + o.k + '"' + (on ? ' checked' : '') + '><span style="flex:1">' + esc(o.t) + (d ? '<br><span class="muted">Already invoiced · ' + esc(d) + '</span>' : '') + '</span><b>' + inr(o.a) + '</b></label>'; }).join('') + '</div></div>';
     }
     if (f.kind === 'daycare' || f.kind === 'both') {
-      h += '<label>Day care category<select class="in" data-k="dcCat">' + db.daycare.cats.map(function (c) { return '<option value="' + c.id + '"' + (c.id === f.dcCat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>' +
-        '<label>Hours per day<select class="in" data-k="dcHours">' + db.daycare.rows.map(function (r) { return '<option value="' + r.hours + '"' + (String(r.hours) === String(f.dcHours) ? ' selected' : '') + '>' + r.hours + ' hours · ' + inr(r.fees[f.dcCat]) + '/month</option>'; }).join('') + '</select></label>' +
+      h += '<label>Day care category<select class="in" data-k="dcCat">' + db.daycare.cats.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === f.dcCat ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>' +
+        '<label>Hours per day<select class="in" data-k="dcHours">' + db.daycare.rows.map(function (r) { return '<option value="' + esc(r.hours) + '"' + (String(r.hours) === String(f.dcHours) ? ' selected' : '') + '>' + esc(r.hours) + ' hours · ' + inr(r.fees[f.dcCat]) + '/month</option>'; }).join('') + '</select></label>' +
         '<label>From month<input class="in" type="month" data-k="dcFrom" value="' + esc(f.dcFrom) + '"></label><label>Number of months<input class="in" type="number" min="1" max="12" data-k="dcMonths" value="' + esc(f.dcMonths) + '"></label>';
     }
     h += '<div class="full fl">Other charges (admission, uniform, books, transport…)' + f.extras.map(function (x, i) { return '<div class="row" style="flex-wrap:nowrap"><input class="in" data-x-d="' + i + '" placeholder="Description" value="' + esc(x.desc) + '"><input class="in" type="number" data-x-a="' + i + '" placeholder="₹" value="' + esc(x.amt) + '" style="max-width:140px"><button type="button" class="btn g ic" data-x-r="' + i + '">✕</button></div>'; }).join('') + '<div><button type="button" class="btn g sm" data-x-add>+ Add charge</button></div></div>';
@@ -369,6 +484,8 @@ function invoiceForm(sid) {
   }
   function summary() {
     var b = build();
+    var saveStudent = $('[data-k=saveStu]', box);
+    if (saveStudent && !can('students', true)) saveStudent.closest('label').remove();
     $('#sum', box).innerHTML = (b.lines.length ? b.lines.map(function (l) { return '<div><span>' + esc(l.desc) + (l.qty > 1 ? ' × ' + l.qty : '') + '</span><span>' + inr(l.amt) + '</span></div>'; }).join('') : '<div class="muted">Nothing selected yet</div>') + (b.disc ? '<div><span>Discount</span><span>− ' + inr(b.disc) + '</span></div>' : '') + '<div class="tot"><span>Total</span><span>' + inr(b.total) + '</span></div>';
   }
   box.addEventListener('click', function (e) {
@@ -390,14 +507,14 @@ function invoiceForm(sid) {
   });
   draw();
 
-  $('#mk', m).onclick = function () {
+  $('#mk', m).onclick = async function () {
+    f.saveStu = f.saveStu && can('students', true);
     var stu;
     if (f.mode === 'existing') { stu = byId(db.students, f.sid); if (!stu) return toast('Choose a student'); }
     else {
       if (!f.s.name || !f.s.parent) return toast("Enter child's name and parent name"); if (!/^[6-9]\d{9}$/.test(f.s.phone)) return toast('Enter a valid 10-digit mobile number');
       stu = Object.assign({ id: uid(), created: today(), status: 'Active', admission: f.date, type: f.kind === 'daycare' ? 'daycare' : f.kind === 'both' ? 'both' : 'preschool' }, f.s);
       if (f.kind !== 'daycare') stu.pkgId = f.pkgId; if (f.kind === 'daycare' || f.kind === 'both') { stu.dcCat = f.dcCat; stu.dcHours = f.dcHours; }
-      if (f.saveStu) db.students.push(stu);
     }
     var b = build(); if (!b.lines.length || b.total <= 0) return toast('Add at least one fee to the invoice');
     var dup = b.pkg && f.mode === 'existing' ? b.pkg.parts.filter(function (k) { return invoicedParts(stu.id, b.pkg.id)[b.pkg.plan][k]; }) : [];
@@ -412,7 +529,10 @@ function invoiceForm(sid) {
       forText: [b.pkg ? b.pkg.name + ' · ' + ({ full: 'Full', half: 'Half', inst: 'Installment' }[b.pkg.plan]) : '', f.kind === 'daycare' || f.kind === 'both' ? 'Day care' : '', f.extras.length ? 'Other' : ''].filter(Boolean).join(' + ')
     };
     if (rec) inv.payments = [{ date: f.date, amt: rec, mode: inv.mode, ref: inv.ref }];
-    S.next++; db.invoices.push(inv); save(); m.remove(); toast('Invoice ' + inv.no + ' created'); viewInvoice(inv);
+    if (f.mode !== 'existing' && f.saveStu) db.students.push(stu);
+    S.next++; db.invoices.push(inv); $('#mk', m).disabled = true;
+    if (!await save({ scope: 'invoices', createInvoice: true })) return;
+    m.remove(); toast('Invoice ' + inv.no + ' created'); viewInvoice(inv);
     if ((location.hash || '#dashboard') !== '#invoices') location.hash = '#invoices'; else rerender();
   };
 }
@@ -435,7 +555,7 @@ function invoiceHTML(i) {
     '<div class="inv-f"><div>' + esc(S.footer) + '<br>This is a computer-generated document.</div><div class="sig">Authorised signatory</div></div></div>';
 }
 function viewInvoice(i) {
-  var m = modal(i.no, invoiceHTML(i), '<button class="btn g" data-x>Close</button>' + (i.status !== 'paid' ? '<button class="btn y" id="pay">Record payment</button>' : '') + '<button class="btn" id="pr">🖨 Print / Save PDF</button>', 880);
+  var m = modal(i.no, invoiceHTML(i), '<button class="btn g" data-x>Close</button>' + (can('invoices', true) && i.status !== 'paid' ? '<button class="btn y" id="pay">Record payment</button>' : '') + '<button class="btn" id="pr">🖨 Print / Save PDF</button>', 880);
   $('#pr', m).onclick = function () { $('#print-root').innerHTML = invoiceHTML(i); document.title = i.no + ' - ' + i.student.name; window.print(); };
   var p = $('#pay', m); p && (p.onclick = function () { m.remove(); payForm(i); });
 }
@@ -445,14 +565,95 @@ addEventListener('afterprint', function () { document.title = 'Admin · Little M
 function vSettings(el) {
   var S = db.settings, F = [{ n: 'school', l: 'School name' }, { n: 'branch', l: 'Branch' }, { n: 'address', l: 'Address', full: 1 }, { n: 'phone', l: 'Phone' }, { n: 'email', l: 'Email' }, { n: 'gstin', l: 'GSTIN (optional)' }, { n: 'prefix', l: 'Invoice prefix' }, { n: 'next', l: 'Next invoice number', type: 'number' }, { n: 'footer', l: 'Invoice footer note', full: 1 }];
   el.innerHTML = '<div class="grid g2" style="align-items:start"><div class="card"><h3>School & invoice details</h3><form class="form" id="sf">' + F.map(function (f) { return field(f, S[f.n]); }).join('') + '</form><div class="modal-f"><button class="btn" id="ss">Save details</button></div></div>' +
-    '<div class="grid"><div class="card"><h3>Backup</h3><p class="muted">All data is stored only in this browser. Download a backup regularly, and use it to move data to another computer.</p><div class="row"><button class="btn" id="ex">⬇ Download backup</button><label class="btn g">⬆ Restore backup<input type="file" accept=".json" id="im" hidden></label></div></div>' +
-    '<div class="card"><h3>Change PIN</h3><form class="row" id="pf"><input class="in pin" id="np" type="password" inputmode="numeric" maxlength="8" placeholder="New PIN" style="flex:1;font-size:16px!important;letter-spacing:.3em"><button class="btn">Update</button></form></div>' +
+    '<div class="grid"><div class="card"><h3>Backup</h3><p class="muted">Export school records for safekeeping or restore a school-data backup. Login accounts are managed separately.</p><div class="row"><button class="btn" id="ex">⬇ Download backup</button><label class="btn g">⬆ Restore backup<input type="file" accept=".json" id="im" hidden></label></div></div>' +
+    '<div class="card"><h3>Change administrator password</h3><form class="form" id="pf"><label>Current password<input class="in" name="current" type="password" autocomplete="current-password" required></label><label>New password<input class="in" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button class="btn">Update password</button></form></div>' +
     '<div class="card"><h3>Reset</h3><p class="muted">Delete all students, staff and invoices and restore the default fee tables.</p><button class="btn r" id="rs">Reset everything</button></div></div></div>';
   $('#ss', el).onclick = function () { var d = readForm($('#sf', el)); d.next = Math.max(1, Math.round(num(d.next))); Object.assign(S, d); save(); toast('Details saved'); };
   $('#ex', el).onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' })); a.download = 'little-millennium-backup-' + today() + '.json'; a.click(); };
-  $('#im', el).onchange = function (e) { var file = e.target.files[0]; if (!file) return; var r = new FileReader(); r.onload = function () { try { var d = JSON.parse(r.result); if (!d.packages || !d.invoices) throw 0; d.pin = db.pin; db = d; save(); toast('Backup restored'); rerender(); } catch (x) { toast('That file is not a valid backup'); } }; r.readAsText(file); };
-  $('#pf', el).onsubmit = function (e) { e.preventDefault(); var v = $('#np', el).value.trim(); if (!/^\d{4,8}$/.test(v)) return toast('PIN must be 4–8 digits'); db.pin = hash(v); save(); $('#np', el).value = ''; toast('PIN updated'); };
-  $('#rs', el).onclick = function () { confirmDel('ALL data', function () { var pin = db.pin; db = defaults(); db.pin = pin; save(); toast('Reset done'); rerender(); }); };
+  $('#im', el).onchange = async function (e) {
+    var file = e.target.files[0]; if (!file) return;
+    try {
+      var data = JSON.parse(await file.text());
+      if (!data || !Array.isArray(data.packages) || !Array.isArray(data.invoices)) throw new Error('Select a valid school-data backup.');
+      db = data;
+      if (await save({ restore: true })) { await loadState(); toast('Backup restored'); }
+    } catch (error) { toast(error.message); }
+    finally { e.target.value = ''; }
+  };
+  $('#pf', el).onsubmit = async function (e) {
+    e.preventDefault();
+    try {
+      await api('password', 'PUT', { current: e.target.elements.current.value, password: e.target.elements.password.value });
+      signedOut('Password updated. Sign in with your new password.');
+    } catch (error) { toast(error.message); }
+  };
+  $('#rs', el).onclick = function () {
+    confirmDel('all school records', async function () {
+      db = defaults();
+      if (await save({ restore: true })) { toast('School records reset'); rerender(); }
+    });
+  };
+}
+
+/* ---------- Login accounts ---------- */
+async function vAccounts(el) {
+  if (!account.admin) return;
+  $('#top-acts').innerHTML = '<button class="btn" id="account-add">+ Create account</button>';
+  $('#account-add').onclick = function () { accountForm(); };
+  el.innerHTML = '<div class="hint">Create individual sign-ins for office staff and managers. Use No access, View only, or View and edit for each section.</div><div id="account-list" class="card">Loading accounts…</div>';
+  var list = $('#account-list', el);
+  try {
+    var accounts = await api('accounts');
+    if (!list.isConnected) return;
+    list.innerHTML = accounts.length ? '<div class="tbl-w"><table class="tbl"><thead><tr><th>Name</th><th>Username</th><th>Status</th><th>Section access</th><th></th></tr></thead><tbody>' +
+      accounts.map(function (user) {
+        var access = Object.keys(user.permissions).filter(function (key) { return user.permissions[key] !== 'none'; }).map(function (key) {
+          return esc(VIEWS[key][0]) + ' · ' + (user.permissions[key] === 'edit' ? 'View and edit' : 'View only');
+        });
+        return '<tr><td><b>' + esc(user.name) + '</b></td><td>' + esc(user.username) + '</td><td><span class="badge ' +
+          (user.active ? 'b-paid">Active' : 'b-n">Disabled') + '</span></td><td>' + (access.join('<br>') || 'No assigned access') +
+          '</td><td><button class="btn g sm" data-account="' + user.id + '">Edit access</button></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<div class="empty">No staff login accounts yet.</div>';
+    $$('[data-account]', list).forEach(function (button) {
+      button.onclick = function () { accountForm(byId(accounts, button.dataset.account)); };
+    });
+  } catch (error) { list.textContent = error.message; }
+}
+function accountForm(user) {
+  var keys = Object.keys(sections).filter(function (key) { return key !== 'settings'; });
+  var m = modal(user ? 'Edit login account' : 'Create login account',
+    '<form class="form" id="account-form">' +
+    field({ n: 'name', l: 'Display name', req: true }, user && user.name) +
+    field({ n: 'username', l: 'Username', req: true }, user && user.username) +
+    '<label>Password<input class="in" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128"' +
+    (user ? ' placeholder="Leave blank to keep current password"' : ' required placeholder="At least 12 characters"') + '></label>' +
+    '<label>Account status<select class="in" name="active"><option value="yes">Active</option><option value="no"' +
+    (user && !user.active ? ' selected' : '') + '>Disabled</option></select></label>' +
+    '<div class="full"><h3>Section permissions</h3><p class="muted">Student editing needs access to both fee tables. Invoice editing also needs access to Students.</p></div>' +
+    keys.map(function (key) {
+      return field({ n: key, l: VIEWS[key][0], type: 'select', opts: [
+        { v: 'none', l: 'No access' }, { v: 'view', l: 'View only' }, { v: 'edit', l: 'View and edit' }
+      ] }, user ? user.permissions[key] : 'none');
+    }).join('') +
+    '<div class="full muted" role="alert" id="account-error"></div></form>',
+    '<button class="btn g" data-x>Cancel</button><button class="btn" id="account-save" type="submit" form="account-form">Save account</button>', 680);
+  var form = $('#account-form', m);
+  form.onsubmit = async function (event) {
+    event.preventDefault();
+    var values = readForm(form);
+    var button = $('#account-save', m);
+    button.disabled = true;
+    $('#account-error', m).textContent = '';
+    try {
+      await api('accounts', user ? 'PUT' : 'POST', { id: user && user.id, name: values.name, username: values.username,
+        password: form.elements.password.value, active: values.active === 'yes',
+        permissions: Object.fromEntries(keys.map(function (key) { return [key, values[key]]; })) });
+      m.remove();
+      toast(user ? 'Login account updated' : 'Login account created');
+      rerender();
+    } catch (error) { $('#account-error', m).textContent = error.message; }
+    finally { button.disabled = false; }
+  };
 }
 
 setupLock();
