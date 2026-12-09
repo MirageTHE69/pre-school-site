@@ -25,6 +25,6 @@ To migrate an older browser-only installation, first export a JSON backup under 
 
 Before going live, set the WhatsApp number in `website/js/main.js` (`WHATSAPP_NUMBER`).
 
-Stock photos from [Unsplash](https://unsplash.com) (Unsplash License).
+The public pages serve centre photos directly from ImageKit. The gallery uses public delivery URLs under `LMVB_DD-20261209T093659Z-1-001/LMVB_DD`.
 
 Run `node --test` to check the account and permission API against an isolated temporary data store.

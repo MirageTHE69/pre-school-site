@@ -215,7 +215,7 @@
       var n = cat === 'All' ? items.length : items.filter(function (i) { return i.dataset.cat === cat; }).length;
       var s = doc.createElement('small'); s.textContent = n; b.appendChild(s);
       b.addEventListener('click', function () {
-        fbtns.forEach(function (o) { o.setAttribute('aria-selected', String(o === b)); });
+        fbtns.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
         visible = [];
         items.forEach(function (it) {
           var show = cat === 'All' || it.dataset.cat === cat;
@@ -230,8 +230,11 @@
     });
     function render() {
       var it = visible[cur], img = $('img', it);
-      lbImg.src = img.currentSrc || img.src; lbImg.alt = img.alt;
-      lbCap.textContent = it.dataset.cap; lbMeta.textContent = it.dataset.cat + ' · ' + (cur + 1) + ' of ' + visible.length;
+      var fullPhoto = new URL(img.src);
+      fullPhoto.searchParams.set('tr', 'w-1440,h-1200,c-at_max,q-85');
+      lbImg.src = fullPhoto.href;
+      lbImg.alt = img.alt;
+      lbCap.textContent = img.alt; lbMeta.textContent = it.dataset.cat + ' · ' + (cur + 1) + ' of ' + visible.length;
     }
     function open(i) { cur = i; render(); lb.classList.add('open'); body.classList.add('lock'); $('.lb-x', lb).focus(); }
     function close() { lb.classList.remove('open'); body.classList.remove('lock'); cur = -1; lastFocus && lastFocus.focus(); }
