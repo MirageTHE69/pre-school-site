@@ -91,7 +91,6 @@
   /* ---------- scroll-driven effects ---------- */
   var header = $('.header'), progress = $('.progress'), mbar = $('.mbar');
   var parallax = $$('[data-parallax]');
-  var dayOuter = $('.day'), dayTrack = $('.day-track'), dayBar = $('.day-bar div'), dayHint = $('.day-hint-t');
   var campusCards = $$('.ccard'), campusNav = $$('.campus-nav div');
   var ticking = false;
 
@@ -103,17 +102,6 @@
     if (mbar) mbar.classList.toggle('show', y > 300);
     if (!reduce) parallax.forEach(function (el) { el.style.transform = 'translate3d(0,' + (y * parseFloat(el.dataset.parallax)) + 'px,0)'; });
 
-    if (dayOuter && dayTrack) {
-      if (innerWidth >= 900) {
-        var r = dayOuter.getBoundingClientRect();
-        var p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
-        var max = Math.max(0, dayTrack.scrollWidth - innerWidth);
-        dayTrack.style.transform = 'translate3d(' + (-p * max) + 'px,0,0)';
-        if (dayBar) dayBar.style.width = (12 + p * 88) + '%';
-      } else {
-        dayTrack.style.transform = '';
-      }
-    }
     if (campusCards.length) {
       var act = 0;
       campusCards.forEach(function (el, i) { if (el.getBoundingClientRect().top < innerHeight * 0.55) act = i; });
@@ -122,17 +110,8 @@
   }
   function req() { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }
   addEventListener('scroll', req, { passive: true });
-  addEventListener('resize', function () { setDayHint(); req(); });
-  function setDayHint() { if (dayHint) dayHint.textContent = innerWidth >= 900 ? 'Scroll to walk through the day' : 'Swipe →'; }
-  setDayHint(); onScroll();
-
-  /* mobile: day bar follows horizontal swipe */
-  var dayScroll = $('.day-scroll');
-  dayScroll && dayScroll.addEventListener('scroll', function () {
-    if (innerWidth >= 900 || !dayBar) return;
-    var m = dayScroll.scrollWidth - dayScroll.clientWidth;
-    dayBar.style.width = (12 + (m > 0 ? dayScroll.scrollLeft / m : 0) * 88) + '%';
-  }, { passive: true });
+  addEventListener('resize', req);
+  onScroll();
 
   /* ---------- seven petals ---------- */
   var flower = $('.flower');

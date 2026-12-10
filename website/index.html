@@ -54,7 +54,7 @@
       <a href="index.html" aria-current="page">Home</a>
       <a href="about.html">About</a>
       <a href="#programs">Programs</a>
-      <a href="#day">Day Care</a>
+      <a href="daycare.html">Daycare</a>
       <a href="#visit">Admissions</a>
       <a href="gallery.html">Gallery</a>
       <a href="#contact">Contact</a>
@@ -72,7 +72,7 @@
   <a class="dl" href="index.html" aria-current="page">Home</a>
   <a class="dl" href="about.html">About</a>
   <a class="dl" href="#programs">Programs</a>
-  <a class="dl" href="#day">Day Care</a>
+  <a class="dl" href="daycare.html">Daycare</a>
   <a class="dl" href="#visit">Admissions</a>
   <a class="dl" href="gallery.html">Gallery</a>
   <a class="dl" href="#contact">Contact</a>
@@ -293,22 +293,40 @@
   </div>
 </section>
 
-<!-- A DAY -->
-<section class="day" id="day">
-  <div class="day-inner">
-    <div class="day-head">
-      <h2 class="h2">A day full of little <span class="hand" style="font-size:1.2em;line-height:1">adventures</span></h2>
-      <div class="day-hint"><span class="day-hint-t">Scroll to walk through the day</span><div class="day-bar"><div></div></div></div>
+<!-- DAYCARE -->
+<section class="sec daycare-section" id="day" aria-labelledby="daycare-title">
+  <div class="wrap">
+    <div class="daycare-intro">
+      <div>
+        <h2 class="h2" id="daycare-title">Daycare</h2>
+        <p class="daycare-hours"><time datetime="08:30">8:30 AM</time> – <time datetime="19:30">7:30 PM</time></p>
+        <p class="lead">Meals, homework, a nap and plenty of time to play at our Saiyed Vasna centre.</p>
+        <a class="btn btn-primary" href="daycare.html" aria-label="View more about daycare">View more <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="ph daycare-preview-photo">
+        <img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20251210_100531.jpg?tr=w-640,q-80" alt="A teacher talks with children at a classroom table" loading="lazy" decoding="async">
+      </div>
     </div>
-    <div class="day-scroll">
-      <div class="day-track">
-        <div class="step" style="--c:#C9B8FF"><div class="step-ph"><div class="ph"><img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20251210_100502.jpg?tr=w-640,q-80" alt="" loading="lazy" decoding="async"></div><span class="step-n">1</span></div><div class="step-t">9:00 am</div><h3>Welcome circle</h3></div>
-        <div class="step" style="--c:#FFC93C"><div class="step-ph"><div class="ph"><img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20230316_110246.jpg?tr=w-360,q-80" alt="" loading="lazy" decoding="async" style="object-position:50% 55%"></div><span class="step-n">2</span></div><div class="step-t">9:20 am</div><h3>Free play</h3></div>
-        <div class="step" style="--c:#6C4CF1"><div class="step-ph"><div class="ph"><img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20251210_100531.jpg?tr=w-360,q-80" alt="" loading="lazy" decoding="async" style="object-position:64% 50%"></div><span class="step-n">3</span></div><div class="step-t">9:50 am</div><h3>Learning corner</h3></div>
-        <div class="step" style="--c:#FFC93C"><div class="step-ph"><div class="ph"><img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20251102_165358.jpg?tr=w-360,q-80" alt="" loading="lazy" decoding="async"></div><span class="step-n">4</span></div><div class="step-t">10:30 am</div><h3>Snack time</h3></div>
-        <div class="step" style="--c:#FFC93C"><div class="step-ph"><div class="ph"><img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20241221_101456.jpg?tr=w-360,q-80" alt="" loading="lazy" decoding="async" style="object-position:58% 57%"></div><span class="step-n">5</span></div><div class="step-t">11:00 am</div><h3>Outdoor play</h3></div>
-        <div class="step" style="--c:#A48DF5"><div class="step-ph"><div class="ph"><img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20240304_101153.jpg?tr=w-360,q-80" alt="" loading="lazy" decoding="async"></div><span class="step-n">6</span></div><div class="step-t">11:40 am</div><h3>Story &amp; music</h3></div>
-        <div class="step" style="--c:#C9B8FF"><div class="step-ph"><div class="ph"><img src="https://ik.imagekit.io/5t7akvgnfk/LMVB_DD-20261209T093659Z-1-001/LMVB_DD/20251210_100611.jpg?tr=w-360,q-80" alt="" loading="lazy" decoding="async"></div><span class="step-n">7</span></div><div class="step-t">12:20 pm</div><h3>Goodbye song</h3></div>
+    <h3 class="daycare-schedule-heading">Daily schedule</h3>
+    <div class="daycare-schedule">
+      <div class="daycare-slot">
+        <h4>Brunch, lunch &amp; rest</h4>
+        <ul class="daycare-times" role="list">
+          <li><span><time datetime="10:30">10:30 AM</time></span><strong>Brunch</strong></li>
+          <li><span><time datetime="12:30">12:30 PM</time></span><strong>Lunch</strong></li>
+          <li><span><time datetime="13:30">1:30 PM</time></span><strong>Seasonal fruit</strong></li>
+          <li><span><time datetime="13:30">1:30 PM</time> – <time datetime="14:00">2:00 PM</time></span><strong>Homework time</strong></li>
+          <li><span><time datetime="14:00">2:00 PM</time> – <time datetime="16:00">4:00 PM</time></span><strong>Nap time</strong></li>
+        </ul>
+      </div>
+      <div class="daycare-slot">
+        <h4>Snacks, sports &amp; stories</h4>
+        <ul class="daycare-times" role="list">
+          <li><span><time datetime="16:15">4:15 PM</time></span><strong>Hot snacks and milk</strong></li>
+          <li><span><time datetime="17:00">5:00 PM</time></span><strong>Sports and circle time</strong></li>
+          <li><span><time datetime="18:00">6:00 PM</time> – <time datetime="18:15">6:15 PM</time></span><strong>Dry snacks</strong></li>
+          <li><span><time datetime="18:20">6:20 PM</time> – <time datetime="19:30">7:30 PM</time></span><strong>Story time and free play</strong></li>
+        </ul>
       </div>
     </div>
   </div>
@@ -397,7 +415,7 @@
       <h2 data-reveal style="font-weight:800;font-size:clamp(30px,3.6vw,44px);line-height:1.1;margin:14px 0 24px">Questions, answered</h2>
       <div class="faq">
         <div class="faq-i open" data-reveal><button class="faq-q" type="button" aria-expanded="true">What age can my child join?<span>+</span></button><div class="faq-a"><div><p>From 2 years. Playgroup (Developing Roots) is for 2–3 years, Nursery (Emerging Wings) for 3–4, and Kindergarten (Ready To Fly I &amp; II) for 4–6 years.</p></div></div></div>
-        <div class="faq-i" data-reveal><button class="faq-q" type="button" aria-expanded="false">What are the school timings?<span>+</span></button><div class="faq-a"><div><p>Morning sessions, Monday to Saturday, 9:00 AM – 12:30 PM. Call us for day-care hours.</p></div></div></div>
+        <div class="faq-i" data-reveal><button class="faq-q" type="button" aria-expanded="false">What are the school timings?<span>+</span></button><div class="faq-a"><div><p>Morning sessions, Monday to Saturday, 9:00 AM – 12:30 PM. <a href="daycare.html">Daycare</a> runs from <time datetime="08:30">8:30 AM</time> – <time datetime="19:30">7:30 PM</time>.</p></div></div></div>
         <div class="faq-i" data-reveal><button class="faq-q" type="button" aria-expanded="false">What curriculum do you follow?<span>+</span></button><div class="faq-a"><div><p>BLOOM, Little Millennium’s next-generation, NEP-aligned curriculum. It is play-based and covers seven core areas, with themed books for every class.</p></div></div></div>
         <div class="faq-i" data-reveal><button class="faq-q" type="button" aria-expanded="false">Is the campus safe?<span>+</span></button><div class="faq-a"><div><p>Yes. The campus has CCTV surveillance and controlled entry, children go home only with registered guardians, and staff supervise every activity.</p></div></div></div>
         <div class="faq-i" data-reveal><button class="faq-q" type="button" aria-expanded="false">Do you offer transport?<span>+</span></button><div class="faq-a"><div><p>Message us on WhatsApp for pick-up options around Vasna Road and Bhayli.</p></div></div></div>
@@ -470,7 +488,7 @@
           <a href="#" aria-label="YouTube"><svg width="18" height="18" viewBox="0 0 24 24" fill="#2B1B3D"><path d="M8 5v14l11-7z"/></svg></a>
         </div>
       </div>
-      <div><h4>Quick links</h4><div class="foot-col"><a href="about.html">About</a><a href="#day">Day Care</a><a href="#visit">Admissions</a><a href="gallery.html">Gallery</a><a href="#contact">Contact</a></div></div>
+      <div><h4>Quick links</h4><div class="foot-col"><a href="about.html">About</a><a href="daycare.html">Daycare</a><a href="#visit">Admissions</a><a href="gallery.html">Gallery</a><a href="#contact">Contact</a></div></div>
       <div><h4>Programs</h4><div class="foot-col"><span>Developing Roots · 2–3</span><span>Emerging Wings · 3–4</span><span>Ready To Fly I · 4–5</span><span>Ready To Fly II · 5–6</span></div></div>
       <div><h4>Visit us</h4><div class="foot-col"><span>No 6, Behind Panchmukhi Hanuman Temple, Saiyed Vasna, Vadodara, Gujarat 390015</span><a class="tel" href="tel:08071265192">080 7126 5192</a><a class="wa" data-wa href="#">WhatsApp us</a><span>Mon–Sat, 9:00 AM – 12:30 PM</span></div></div>
     </div>
