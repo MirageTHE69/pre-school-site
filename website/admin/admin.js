@@ -392,7 +392,7 @@ function invTable(list) {
 function bindInvTable(el) {
   $$('[data-iv]', el).forEach(function (b) { b.onclick = function () { viewInvoice(byId(db.invoices, b.dataset.iv)); }; });
   $$('[data-ip]', el).forEach(function (b) { b.onclick = function () { payForm(byId(db.invoices, b.dataset.ip)); }; });
-  $$('[data-id]', el).forEach(function (b) { b.onclick = function () { confirmDel('invoice', function () { db.invoices = db.invoices.filter(function (x) { return x.id !== b.dataset.id; }); save(); rerender(); }); }; });
+  $$('[data-id]', el).forEach(function (b) { b.onclick = function () { confirmDel('invoice', function () { db.invoices = db.invoices.filter(function (x) { return x.id !== b.dataset.id; }); save({ scope: 'invoices' }); rerender(); }); }; });
 }
 function vInvoices(el) {
   var st = q.inv || (q.inv = { t: '', f: 'all' });
@@ -523,7 +523,7 @@ function invoiceForm(sid) {
     if (f.status === 'partial' && rec <= 0) return toast('Enter the amount received');
     var S = db.settings, inv = {
       id: uid(), no: S.prefix + '-' + String(S.next).padStart(4, '0'), date: f.date, studentId: f.saveStu || f.mode === 'existing' ? stu.id : null,
-      student: { name: stu.name, parent: stu.parent, phone: stu.phone, email: stu.email || '', address: stu.address || '' },
+      student: { name: stu.name, parent: stu.parent, phone: stu.phone, email: stu.email || '', address: stu.address || '', dob: stu.dob || '', gender: stu.gender || '', admission: stu.admission || '', type: stu.type || '', program: studentLabel(stu) },
       lines: b.lines, pkg: b.pkg, sub: b.sub, discount: b.disc, total: b.total, received: rec, status: rec >= b.total ? 'paid' : rec > 0 ? 'partial' : 'unpaid',
       mode: f.status === 'unpaid' ? '' : f.pmode, ref: f.status === 'unpaid' ? '' : f.ref, notes: f.notes,
       forText: [b.pkg ? b.pkg.name + ' · ' + ({ full: 'Full', half: 'Half', inst: 'Installment' }[b.pkg.plan]) : '', f.kind === 'daycare' || f.kind === 'both' ? 'Day care' : '', f.extras.length ? 'Other' : ''].filter(Boolean).join(' + ')
@@ -538,25 +538,66 @@ function invoiceForm(sid) {
 }
 
 function invoiceHTML(i) {
-  var S = db.settings, P = i.pkg;
-  var sched = P && P.sched ? '<table class="sched"><thead><tr><th>' + esc(P.name) + ' · ' + esc(P.year) + ' payment schedule (' + (P.plan === 'half' ? 'Half' : 'Installments') + ')</th><th>Due date</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>' + P.sched.map(function (r) {
-    var paidBefore = i.studentId && db.invoices.some(function (o) { return o !== i && o.studentId === i.studentId && o.pkg && o.pkg.id === P.id && o.pkg.plan === P.plan && o.pkg.parts.indexOf(r.k) >= 0 && o.status === 'paid'; });
-    var st = P.parts.indexOf(r.k) >= 0 ? 'This invoice' : paidBefore ? 'Paid earlier' : 'Upcoming';
-    return '<tr><td>' + esc(r.label) + '</td><td>' + fdate(r.due) + '</td><td class="r">' + inr(r.amount) + '</td><td>' + st + '</td></tr>';
-  }).join('') + '<tr><td colspan="2"><b>Total yearly fee</b></td><td class="r"><b>' + inr(P.yearly) + '</b></td><td></td></tr></tbody></table>' : '';
+  var S = db.settings, P = i.pkg, sn = i.student || {};
+  var live = (i.studentId && byId(db.students, i.studentId)) || {};
+  var g = function (k) { return sn[k] || live[k] || ''; };
+  var kv = function (label, value, raw) { return value === '' || value == null ? '' : '<div class="kv"><span>' + esc(label) + '</span><b>' + (raw ? value : esc(value)) + '</b></div>'; };
+  var sec = function (title, body) { return body ? '<section class="inv-sec"><h4>' + esc(title) + '</h4>' + body + '</section>' : ''; };
+  var grid = function (body) { return body ? '<div class="kv-grid">' + body + '</div>' : ''; };
+  var stLabel = { paid: 'Paid in full', partial: 'Part paid', unpaid: 'Unpaid' }[i.status];
   var color = { paid: '#1E9E61', partial: '#B7791F', unpaid: '#D23B3B' }[i.status];
-  return '<div class="inv"><div class="inv-h"><div class="row" style="align-items:flex-start;gap:14px"><img src="../assets/logo.png" alt=""><div class="sch"><b>' + esc(S.school) + '</b><br>' + esc(S.branch) + '<br>' + esc(S.address) + '<br>' + esc(S.phone) + (S.email ? ' · ' + esc(S.email) : '') + (S.gstin ? '<br>GSTIN: ' + esc(S.gstin) : '') + '</div></div>' +
-    '<div class="inv-t"><h2>' + (i.status === 'paid' ? 'RECEIPT' : 'INVOICE') + '</h2><div><b>' + esc(i.no) + '</b></div><div>Date: ' + fdate(i.date) + '</div><div style="margin-top:8px;color:' + color + '"><span class="stamp">' + ({ paid: 'PAID', partial: 'PART PAID', unpaid: 'UNPAID' }[i.status]) + '</span></div></div></div>' +
-    '<div class="inv-meta"><div class="bx"><small>Billed to</small><b>' + esc(i.student.parent) + '</b><br>Parent of <b>' + esc(i.student.name) + '</b><br>' + esc(i.student.phone) + (i.student.email ? '<br>' + esc(i.student.email) : '') + (i.student.address ? '<br>' + esc(i.student.address) : '') + '</div>' +
-    '<div class="bx"><small>Payment</small>Status: <b>' + ({ paid: 'Paid', partial: 'Part paid', unpaid: 'Unpaid' }[i.status]) + '</b><br>Received: <b>' + inr(i.received) + '</b><br>Balance: <b>' + inr(i.total - i.received) + '</b>' + (i.mode ? '<br>Mode: ' + esc(i.mode) : '') + (i.ref ? '<br>Ref: ' + esc(i.ref) : '') + '</div></div>' +
-    '<table><thead><tr><th>#</th><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>' + i.lines.map(function (l, k) { return '<tr><td>' + (k + 1) + '</td><td>' + esc(l.desc) + '</td><td class="r">' + l.qty + (l.unit ? ' ' + l.unit + (l.qty > 1 ? 's' : '') : '') + '</td><td class="r">' + inr(l.rate) + '</td><td class="r">' + inr(l.amt) + '</td></tr>'; }).join('') + '</tbody></table>' +
-    '<div class="totals"><div><span>Subtotal</span><span>' + inr(i.sub) + '</span></div>' + (i.discount ? '<div><span>Discount</span><span>− ' + inr(i.discount) + '</span></div>' : '') + '<div class="gt"><span>Total</span><span>' + inr(i.total) + '</span></div><div><span>Received</span><span>' + inr(i.received) + '</span></div><div><span><b>Balance due</b></span><span><b>' + inr(i.total - i.received) + '</b></span></div></div>' +
-    '<div class="words">Amount: Rupees ' + words(i.total) + ' only</div>' + sched + (i.notes ? '<p><b>Note:</b> ' + esc(i.notes) + '</p>' : '') +
-    '<div class="inv-f"><div>' + esc(S.footer) + '<br>This is a computer-generated document.</div><div class="sig">Authorised signatory</div></div></div>';
+  var bal = invTotal(i) - invPaid(i);
+  var plan = P ? { full: 'Full yearly payment', half: 'Half yearly (2 parts)', inst: 'Installments' }[P.plan] : '';
+  var enrol = g('type') ? { preschool: 'Preschool program', daycare: 'Day care only', both: 'Preschool + Day care' }[g('type')] : '';
+  var program = g('program') || (live.id ? studentLabel(live) : '') || (P ? P.name : '');
+  var dueDates = P && P.sched ? P.sched.filter(function (r) { return P.parts.indexOf(r.k) >= 0 && r.due; }).map(function (r) { return r.due; }).sort() : [];
+  var gender = g('gender'), dob = g('dob'), adm = g('admission');
+
+  var head = '<header class="inv-h"><img src="../assets/logo.png" alt=""><div class="sch"><b>' + esc(S.school) + '</b>' + (S.branch ? '<span>' + esc(S.branch) + '</span>' : '') + (S.address ? '<span>' + esc(S.address) + '</span>' : '') +
+    '<span>' + [S.phone && 'Phone: ' + esc(S.phone), S.email && 'Email: ' + esc(S.email)].filter(Boolean).join(' · ') + '</span>' + (S.gstin ? '<span>GSTIN: ' + esc(S.gstin) + '</span>' : '') + '</div></header>' +
+    '<div class="inv-t"><h2>' + (i.status === 'paid' ? 'FEE RECEIPT' : 'FEE INVOICE') + '</h2><span class="stamp" style="color:' + color + '">' + ({ paid: 'PAID', partial: 'PART PAID', unpaid: 'UNPAID' }[i.status]) + '</span></div>';
+
+  var details = kv('Invoice number', i.no) + kv('Invoice date', fdate(i.date)) + (P ? kv('Academic year', P.year) + kv('Payment plan', plan) : '') +
+    (i.status !== 'paid' && dueDates.length ? kv('Payment due by', fdate(dueDates[0])) : '') + kv('Invoice for', i.forText) + kv('Payment status', stLabel);
+
+  var student = kv('Student name', g('name')) + kv('Date of birth', dob ? fdate(dob) : '') + kv('Gender', gender) + kv('Enrolled for', enrol) + kv('Program / class', program) +
+    kv('Admission date', adm ? fdate(adm) : '') + kv('Parent / guardian', g('parent')) + kv('Mobile', g('phone')) + kv('Email', g('email')) + kv('Address', g('address'));
+
+  var lines = '<table class="lines"><thead><tr><th>#</th><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>' + i.lines.map(function (l, k) { return '<tr><td>' + (k + 1) + '</td><td>' + esc(l.desc) + '</td><td class="r">' + esc(l.qty) + (l.unit ? ' ' + esc(l.unit) + (l.qty > 1 ? 's' : '') : '') + '</td><td class="r">' + inr(l.rate) + '</td><td class="r">' + inr(l.amt) + '</td></tr>'; }).join('') + '</tbody></table>' +
+    '<div class="totals">' + kv('Subtotal', inr(i.sub)) + (i.discount ? kv('Discount', '− ' + inr(i.discount)) : '') + '<div class="kv gt"><span>Total amount</span><b>' + inr(i.total) + '</b></div>' + kv('Amount received', inr(i.received)) + '<div class="kv due"><span>Balance due</span><b>' + inr(bal) + '</b></div></div>' +
+    '<div class="words">Amount in words: <b>Rupees ' + words(i.total) + ' only</b></div>';
+
+  var pays = (i.payments || []).length ? '<table class="lines sm"><thead><tr><th>Date</th><th>Mode</th><th>Reference</th><th class="r">Amount</th></tr></thead><tbody>' + i.payments.map(function (p) { return '<tr><td>' + fdate(p.date) + '</td><td>' + esc(p.mode || '—') + '</td><td>' + esc(p.ref || '—') + '</td><td class="r">' + inr(p.amt) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+  var payment = pays || grid(kv('Payment mode', i.mode) + kv('Reference / UTR', i.ref)) || '<p>No payment received yet. Balance due: <b>' + inr(bal) + '</b></p>';
+
+  var account = '', sched = '';
+  if (P) {
+    var related = i.studentId ? db.invoices.filter(function (o) { return o.studentId === i.studentId && o.pkg && o.pkg.id === P.id; }) : [i];
+    if (related.indexOf(i) < 0) related.push(i);
+    var paidAll = related.reduce(function (t, o) { return t + (o.pkg.amount ? Math.min(invPaid(o), o.pkg.amount) : 0); }, 0);
+    account = kv('Total yearly fee', inr(P.yearly)) + kv('Billed on this invoice', inr(P.amount)) + kv('Paid towards program to date', inr(paidAll)) + '<div class="kv due"><span>Remaining yearly balance</span><b>' + inr(Math.max(0, num(P.yearly) - paidAll)) + '</b></div>';
+    if (P.sched) sched = '<table class="lines sm"><thead><tr><th>Part</th><th>Due date</th><th class="r">Amount</th><th>Status</th></tr></thead><tbody>' + P.sched.map(function (r) {
+      var paidBefore = i.studentId && db.invoices.some(function (o) { return o !== i && o.studentId === i.studentId && o.pkg && o.pkg.id === P.id && o.pkg.plan === P.plan && o.pkg.parts.indexOf(r.k) >= 0 && o.status === 'paid'; });
+      var st = P.parts.indexOf(r.k) >= 0 ? 'This invoice' : paidBefore ? 'Paid earlier' : 'Upcoming';
+      return '<tr><td>' + esc(r.label) + '</td><td>' + fdate(r.due) + '</td><td class="r">' + inr(r.amount) + '</td><td>' + st + '</td></tr>';
+    }).join('') + '<tr class="tr-t"><td colspan="2">Total yearly fee</td><td class="r">' + inr(P.yearly) + '</td><td></td></tr></tbody></table>';
+  }
+
+  return '<div class="inv">' + head +
+    sec('Invoice details', grid(details)) + sec('Student & parent details', grid(student)) + sec('Fee details', lines) + sec('Payment details', payment) +
+    sec(P ? P.name + ' · ' + P.year + ' · fee account & schedule' : '', grid(account) + sched) + sec('Notes', i.notes ? '<p>' + esc(i.notes) + '</p>' : '') +
+    '<footer class="inv-f"><div class="sig"><span></span>Authorised signatory<small>' + esc(S.school) + '</small></div><p>' + esc(S.footer) + '</p><p class="muted">This is a computer-generated document. Generated on ' + fdate(today()) + '.</p></footer></div>';
+}
+// Scale a long invoice (down to 78%) so it prints on one A4 portrait page; longer ones flow onto page two.
+function fitPage(root) {
+  var inv = root.firstElementChild; root.classList.add('measure');
+  var pageH = root.getBoundingClientRect().width * 277 / 190, h = inv.getBoundingClientRect().height;
+  root.classList.remove('measure');
+  inv.style.zoom = h > pageH ? Math.max(0.78, (pageH - 6) / h).toFixed(3) : '';
 }
 function viewInvoice(i) {
-  var m = modal(i.no, invoiceHTML(i), '<button class="btn g" data-x>Close</button>' + (can('invoices', true) && i.status !== 'paid' ? '<button class="btn y" id="pay">Record payment</button>' : '') + '<button class="btn" id="pr">🖨 Print / Save PDF</button>', 880);
-  $('#pr', m).onclick = function () { $('#print-root').innerHTML = invoiceHTML(i); document.title = i.no + ' - ' + i.student.name; window.print(); };
+  var m = modal(i.no, invoiceHTML(i), '<button class="btn g" data-x>Close</button>' + (can('invoices', true) && i.status !== 'paid' ? '<button class="btn y" id="pay">Record payment</button>' : '') + '<button class="btn" id="pr">🖨 Print / Save PDF</button>', 860);
+  $('#pr', m).onclick = function () { var root = $('#print-root'); root.innerHTML = invoiceHTML(i); fitPage(root); document.title = i.no + ' - ' + i.student.name; window.print(); };
   var p = $('#pay', m); p && (p.onclick = function () { m.remove(); payForm(i); });
 }
 addEventListener('afterprint', function () { document.title = 'Admin · Little Millennium Saiyed Vasna'; });

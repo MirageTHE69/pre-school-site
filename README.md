@@ -5,6 +5,7 @@ Website for Little Millennium Preschool, Vasna–Bhayli, Vadodara.
 - `website/` contains the public pages and school dashboard.
 - `website-design/` contains the original design source files.
 - [Platform walkthrough](docs/Little-Millennium-Platform-Walkthrough.pdf) covers the public website, the administrator dashboard and two example staff accounts.
+- [Admin walkthrough](Little-Millennium-Admin-Walkthrough.pdf) covers running the project, every dashboard section, the portrait A4 invoice and the end-to-end test results (December 2026).
 
 ## Run the website and dashboard
 
