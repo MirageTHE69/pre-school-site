@@ -19,7 +19,7 @@ function defaults() {
   var rows = [[3, 5000, 6000, 5000], [4, 6000, 7000, 6500], [5, 7000, 8000, 7000], [6, 8000, 9000, 8000], [7, 9000, 10000, 9000], [8, 10000, 11000, 10000], [9, 11000, 12000, 12000], [10, 12000, 14000, 13000], [11, 11500, 15000, 14000], [12, 12500, 16000, 15000]];
   return {
     v: 1,
-    settings: { school: 'Little Millennium Preschool', branch: 'Saiyed Vasna (Vasna–Bhayli)', address: 'No 6, Behind Panchmukhi Hanuman Temple, Saiyed Vasna, Vadodara, Gujarat 390015', phone: '080 7126 5192', email: '', gstin: '', prefix: 'LM', next: 1, footer: 'Fees once paid are non-refundable. Please keep this receipt for your records.' },
+    settings: { school: 'Little Millennium Preschool', branch: 'Saiyed Vasna (Vasna–Bhayli)', address: 'Nandidham Society Bunglows No. 5, Vasna Main Road, Vasna - Bhayli Main Rd, opposite Bright Laundry, Vadodara, Gujarat 390020', phone: '091710 53096', email: '', gstin: '', prefix: 'LM', next: 1, footer: 'Fees once paid are non-refundable. Please keep this receipt for your records.' },
     roles: ['Centre Head', 'Class Teacher', 'Assistant Teacher', 'Day Care Caretaker', 'Admin / Accounts', 'Driver', 'Housekeeping', 'Security'],
     packages: [pkg('DR', 'Developing Roots', '2–3 yrs', 56800, inst(20000, 20000, 16800)), pkg('EW', 'Emerging Wings', '3–4 yrs', 60200, inst(25000, 20000, 15200)), pkg('RTF1', 'Ready To Fly I', '4–5 yrs', 62500, inst(25000, 20000, 17500)), pkg('RTF2', 'Ready To Fly II', '5–6 yrs', 65000, inst(25000, 20000, 20000))],
     daycare: { cats: [{ id: 'ot', name: 'Old toddlers' }, { id: 'i1', name: 'Infants (6–12 months)' }, { id: 'i2', name: 'Infants (12–24 months)' }], rows: rows.map(function (r) { return { hours: r[0], fees: { ot: r[1], i1: r[2], i2: r[3] } }; }) },
