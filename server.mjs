@@ -11,9 +11,13 @@ const host = process.env.HOST || '127.0.0.1';
 const production = process.env.NODE_ENV === 'production';
 const scopes = {
   students: ['students'], staff: ['staff', 'roles'], packages: ['packages'],
-  daycare: ['daycare'], invoices: ['invoices'], settings: ['settings']
+  daycare: ['daycare'], invoices: ['invoices'], corporates: ['corporates', 'corpBills', 'corpSeq'], settings: ['settings']
 };
-const empty = { students: [], staff: [], roles: [], packages: [], daycare: { cats: [], rows: [] }, invoices: [], settings: {} };
+const empty = { students: [], staff: [], roles: [], packages: [], daycare: { cats: [], rows: [] }, invoices: [],
+  corporates: [], corpBills: [], corpSeq: { prefix: '', next: 1 }, settings: {} };
+// Sections added after launch: older data files and backups get these defaults.
+const added = { corporates: [], corpBills: [], corpSeq: { prefix: '', next: 1 } };
+const withDefaults = data => ({ ...structuredClone(added), ...data });
 let store = fs.existsSync(dataFile)
   ? JSON.parse(fs.readFileSync(dataFile, 'utf8'))
   : { accounts: [], data: null, revision: 0 };
@@ -61,11 +65,14 @@ function availableData(account) {
   if (!store.data) return null;
   const data = structuredClone(empty);
   for (const [scope, keys] of Object.entries(scopes)) {
-    if (can(account, scope)) for (const key of keys) data[key] = store.data[key];
+    if (can(account, scope)) for (const key of keys) data[key] = withDefaults(store.data)[key];
   }
   // Enrollment displays catalog labels. Invoice printing needs issuer details.
   if (can(account, 'students') && !can(account, 'packages')) {
     data.packages = store.data.packages.map(({ id, name }) => ({ id, name, yearly: 0 }));
+  }
+  if (can(account, 'students') && !can(account, 'corporates')) {
+    data.corporates = (store.data.corporates || []).map(({ id, name }) => ({ id, name }));
   }
   if (can(account, 'students') && !can(account, 'daycare')) {
     data.daycare.cats = store.data.daycare.cats.map(({ id, name }) => ({ id, name }));
@@ -96,11 +103,13 @@ async function json(req) {
   catch { fail(400, 'Invalid JSON.'); }
 }
 function checkData(data) {
+  if (data && typeof data === 'object' && !Array.isArray(data)) data = withDefaults(data);
   if (!data || Object.keys(empty).some(key => {
     if (Array.isArray(empty[key])) return !Array.isArray(data[key]);
     return !data[key] || typeof data[key] !== 'object' || Array.isArray(data[key]);
   }) || !Array.isArray(data.daycare.rows) || !Array.isArray(data.daycare.cats) ||
-    !Number.isSafeInteger(data.settings.next) || data.settings.next < 1 || typeof data.settings.prefix !== 'string') {
+    !Number.isSafeInteger(data.settings.next) || data.settings.next < 1 || typeof data.settings.prefix !== 'string' ||
+    !Number.isSafeInteger(data.corpSeq.next) || data.corpSeq.next < 1 || typeof data.corpSeq.prefix !== 'string') {
     fail(400, 'Invalid school data or backup.');
   }
   return Object.fromEntries(Object.keys(empty).map(key => [key, data[key]]));
@@ -197,6 +206,17 @@ const server = http.createServer(async (req, res) => {
           if (store.data.students.some(student => student.dcCat && store.data.daycare.cats.some(c => c.id === student.dcCat) &&
             !data.daycare?.cats?.some(c => c.id === student.dcCat))) fail(409, 'An enrolled student uses that category.');
         }
+        if (scope === 'corporates') {
+          if (!Array.isArray(data.corporates) || !Array.isArray(data.corpBills)) fail(400, 'Invalid corporate records.');
+          if (store.data.students.some(student => student.corpId && (store.data.corporates || []).some(c => c.id === student.corpId) &&
+            !data.corporates.some(c => c.id === student.corpId))) fail(409, 'Students are linked to that corporate.');
+          const before = new Map((store.data.corpBills || []).map(bill => [bill.id, bill]));
+          if (new Set(data.corpBills.map(bill => bill.id)).size !== data.corpBills.length ||
+            new Set(data.corpBills.map(bill => bill.no)).size !== data.corpBills.length ||
+            data.corpBills.some(bill => before.has(bill.id) && before.get(bill.id).no !== bill.no)) {
+            fail(409, 'Corporate bill numbers must stay unique and fixed. Check the next bill number.');
+          }
+        }
         if (scope === 'invoices') {
           if (!Array.isArray(data.invoices)) fail(400, 'Invalid invoices.');
           const existing = new Map(store.data.invoices.map(invoice => [invoice.id, invoice]));
@@ -235,6 +255,9 @@ const server = http.createServer(async (req, res) => {
         if (permissions.invoices === 'edit' &&
           ['students', 'packages', 'daycare'].some(scope => permissions[scope] === 'none')) {
           fail(400, 'Invoice editing requires View or Edit access to Students, Fee packages and Day care fees.');
+        }
+        if (permissions.corporates === 'edit' && ['students', 'daycare'].some(scope => permissions[scope] === 'none')) {
+          fail(400, 'Corporate editing requires View or Edit access to Students and Day care fees.');
         }
         if (permissions.students === 'edit' && ['packages', 'daycare'].some(scope => permissions[scope] === 'none')) {
           fail(400, 'Student editing requires View or Edit access to Fee packages and Day care fees.');

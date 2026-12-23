@@ -16,7 +16,9 @@ Install Node.js 20 or later. From the project directory, set a private administr
 
 Open http://127.0.0.1:3000/ for the public website and http://127.0.0.1:3000/admin/ for the dashboard. Sign in as `admin` using the password you supplied. The initial password is used only to create the first account. Later starts use the password stored by the server.
 
-Open **Login accounts** to create an office or manager sign-in. Set **No access**, **View only**, or **View and edit** for each section. Student editing needs at least View access to both fee tables. Invoice editing needs at least View access to Students and both fee tables. Settings, backup and login account management are administrator-only. Saving changes to an account ends that account's existing sessions. To reset a staff password or disable access, use **Edit access**.
+Open **Login accounts** to create an office or manager sign-in. Set **No access**, **View only**, or **View and edit** for each section. Student editing needs at least View access to both fee tables. Invoice editing needs at least View access to Students and both fee tables. Settings, backup and login account management are administrator-only.
+
+Open **Corporates** to register corporate partners that pay for their employees' children. Link a child to a corporate in **Students → Edit** (Corporate partner, optional per-child monthly fee). **New bill** creates one monthly corporate invoice listing all of that corporate's children, numbered separately from student invoices (set the next number under **Corporate bill numbering**). Set the director's name in **Settings** so it prints on corporate bills. Corporate editing needs at least View access to Students and Day care fees. Saving changes to an account ends that account's existing sessions. To reset a staff password or disable access, use **Edit access**.
 
 ## Host and migrate
 

@@ -19,18 +19,19 @@ function defaults() {
   var rows = [[3, 5000, 6000, 5000], [4, 6000, 7000, 6500], [5, 7000, 8000, 7000], [6, 8000, 9000, 8000], [7, 9000, 10000, 9000], [8, 10000, 11000, 10000], [9, 11000, 12000, 12000], [10, 12000, 14000, 13000], [11, 11500, 15000, 14000], [12, 12500, 16000, 15000]];
   return {
     v: 1,
-    settings: { school: 'Little Millennium Preschool', branch: 'Saiyed Vasna (Vasna–Bhayli)', address: 'Nandidham Society Bunglows No. 5, Vasna Main Road, Vasna - Bhayli Main Rd, opposite Bright Laundry, Vadodara, Gujarat 390020', phone: '091710 53096', email: '', gstin: '', prefix: 'LM', next: 1, footer: 'Fees once paid are non-refundable. Please keep this receipt for your records.' },
+    settings: { school: 'Little Millennium Preschool', branch: 'Saiyed Vasna (Vasna–Bhayli)', address: 'Nandidham Society Bunglows No. 5, Vasna Main Road, Vasna - Bhayli Main Rd, opposite Bright Laundry, Vadodara, Gujarat 390020', phone: '091710 53096', director: '', email: '', gstin: '', prefix: 'LM', next: 1, footer: 'Fees once paid are non-refundable. Please keep this receipt for your records.' },
     roles: ['Centre Head', 'Class Teacher', 'Assistant Teacher', 'Day Care Caretaker', 'Admin / Accounts', 'Driver', 'Housekeeping', 'Security'],
     packages: [pkg('DR', 'Developing Roots', '2–3 yrs', 56800, inst(20000, 20000, 16800)), pkg('EW', 'Emerging Wings', '3–4 yrs', 60200, inst(25000, 20000, 15200)), pkg('RTF1', 'Ready To Fly I', '4–5 yrs', 62500, inst(25000, 20000, 17500)), pkg('RTF2', 'Ready To Fly II', '5–6 yrs', 65000, inst(25000, 20000, 20000))],
     daycare: { cats: [{ id: 'ot', name: 'Old toddlers' }, { id: 'i1', name: 'Infants (6–12 months)' }, { id: 'i2', name: 'Infants (12–24 months)' }], rows: rows.map(function (r) { return { hours: r[0], fees: { ot: r[1], i1: r[2], i2: r[3] } }; }) },
-    students: [], staff: [], invoices: []
+    students: [], staff: [], invoices: [],
+    corporates: [], corpBills: [], corpSeq: { prefix: '', next: 1 }
   };
 }
 var db, account, revision;
 var writes = Promise.resolve();
 var writeGeneration = 0;
 var sections = { students: ['students'], staff: ['staff', 'roles'], packages: ['packages'],
-  daycare: ['daycare'], invoices: ['invoices'], settings: ['settings'] };
+  daycare: ['daycare'], invoices: ['invoices'], corporates: ['corporates', 'corpBills', 'corpSeq'], settings: ['settings'] };
 var byId = function (list, id) { return list.find(function (x) { return x.id === id; }); };
 
 function can(section, edit) {
@@ -61,6 +62,7 @@ async function loadState() {
     catch (error) { if (error.status === 409) return loadState(); throw error; }
   }
   db = db || defaults();
+  db.corporates = db.corporates || []; db.corpBills = db.corpBills || []; db.corpSeq = db.corpSeq || { prefix: '', next: 1 };
   $('#account-name').textContent = account.name;
   $('#lock').classList.add('hide');
   $('#app').classList.remove('hide');
@@ -179,8 +181,9 @@ var IC = {
   invoices: '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-var VIEWS = { dashboard: ['Dashboard', vDash], students: ['Students', vStudents], staff: ['Staff & roles', vStaff], packages: ['Fee packages', vPackages], daycare: ['Day care fees', vDaycare], invoices: ['Invoices', vInvoices], accounts: ['Login accounts', vAccounts], settings: ['Settings', vSettings] };
+var VIEWS = { dashboard: ['Dashboard', vDash], students: ['Students', vStudents], corporates: ['Corporates', vCorporates], staff: ['Staff & roles', vStaff], packages: ['Fee packages', vPackages], daycare: ['Day care fees', vDaycare], invoices: ['Invoices', vInvoices], accounts: ['Login accounts', vAccounts], settings: ['Settings', vSettings] };
 IC.accounts = IC.students;
+IC.corporates = '<path d="M3 21h18M5 21V5l7-3 7 3v16"/><path d="M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/>';
 var activeView;
 var q = {};
 function renderReadOnly(section, el) {
@@ -191,7 +194,8 @@ function renderReadOnly(section, el) {
     staff: '[data-e], [data-d], [data-rd], #rf',
     packages: '[data-ri], [data-ai], [data-dp]',
     daycare: '[data-cd], [data-rd], #ar, #ac',
-    invoices: '[data-ip], [data-id]'
+    invoices: '[data-ip], [data-id]',
+    corporates: '#cadd, #cbnew, [data-cbn], [data-ce], [data-cdel], [data-cbp], [data-cbd], #cseq-card'
   };
   $$(selectors[section] || '[data-unused]', el).forEach(function (node) { node.remove(); });
   if (section === 'packages' || section === 'daycare') {
@@ -239,6 +243,7 @@ window.addEventListener('focus', async function () {
 function vDash(el) {
   var act = db.students.filter(function (s) { return s.status !== 'Left'; });
   var billed = 0, got = 0; db.invoices.forEach(function (i) { billed += invTotal(i); got += invPaid(i); });
+  if (can('corporates')) db.corpBills.forEach(function (b) { billed += num(b.total); got += num(b.received); });
   var byPkg = db.packages.map(function (p) { return { p: p, n: act.filter(function (s) { return s.type !== 'daycare' && s.pkgId === p.id; }).length }; });
   var dcN = act.filter(function (s) { return s.type !== 'preschool'; }).length;
   var dues = act.map(function (s) { return { s: s, a: pkgAccount(s) }; }).filter(function (x) { return x.a && x.a.bal > 0; }).sort(function (a, b) { return b.a.bal - a.a.bal; }).slice(0, 8);
@@ -260,7 +265,7 @@ function vDash(el) {
     '<div class="grid g2">' +
     '<div class="card"><h3>Students by program</h3>' + byPkg.map(function (x, i) { return bar(x.p.name, x.p.age, x.n, cols[i % 4]); }).join('') + bar('Day Care', 'all categories', dcN, '#FFC93C') + '</div>' +
     '<div class="card"><h3>Package fee balances</h3>' + (dues.length ? dues.map(function (x) { return '<div class="due"><span class="av">' + esc((x.s.name || '?').charAt(0).toUpperCase()) + '</span><span><b>' + esc(x.s.name) + '</b><small class="muted">' + esc(x.a.pkg.name) + '</small></span><span class="sp"></span><b class="amt">' + inr(x.a.bal) + '</b><button class="btn sm" data-act="new-invoice" data-sid="' + x.s.id + '">Invoice</button></div>'; }).join('') : '<div class="empty"><span class="em">🎉</span><b>All clear</b>No outstanding package fees.</div>') + '</div>' +
-    '</div><div class="card" style="margin-top:18px"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">Recent invoices</h3><span class="sp"></span><a class="btn g sm" href="#invoices">See all →</a></div>' + invTable(recent) + '</div>';
+    '</div><div class="card" style="margin-top:18px"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">Recent invoices</h3><span class="sp"></span><a class="btn g sm" href="#invoices">See all →</a></div>' + invTable(recent) + '</div>' + corpDashCard();
   bindInvTable(el);
 }
 
@@ -269,20 +274,22 @@ function studentFields() {
   return [
     { n: 'name', l: "Child's full name", req: 1 }, { n: 'dob', l: 'Date of birth', type: 'date' },
     { n: 'gender', l: 'Gender', type: 'select', ph: 'Select', opts: ['Girl', 'Boy'] }, { n: 'admission', l: 'Admission date', type: 'date', def: today() },
-    { sec: 'Parent / guardian' }, { n: 'parent', l: 'Parent name', req: 1 }, { n: 'phone', l: 'Mobile', type: 'tel', req: 1, ph: '10-digit number' },
+    { sec: 'Parent / guardian' }, { n: 'parent', l: 'Parent name', req: 1 }, { n: 'phone', l: 'Mobile', type: 'tel', req: 1, ph: '10-digit number' }, { n: 'mother', l: "Mother's name" },
     { n: 'email', l: 'Email', type: 'email' }, { n: 'address', l: 'Address', full: 1 },
     { sec: 'Enrolment' }, { n: 'type', l: 'Enrolled for', type: 'select', opts: [{ v: 'preschool', l: 'Preschool program' }, { v: 'daycare', l: 'Day care only' }, { v: 'both', l: 'Preschool + Day care' }], def: 'preschool' },
     { n: 'pkgId', l: 'Program / package', type: 'select', ph: 'Select program', opts: db.packages.map(function (p) { return { v: p.id, l: p.name + ' · ' + p.year + ' · ' + inr(p.yearly) }; }) },
     { n: 'dcCat', l: 'Day care category', type: 'select', ph: 'Select', opts: db.daycare.cats.map(function (c) { return { v: c.id, l: c.name }; }) },
     { n: 'dcHours', l: 'Day care hours / day', type: 'select', ph: 'Select', opts: db.daycare.rows.map(function (r) { return { v: r.hours, l: r.hours + ' hours' }; }) },
+    { sec: 'Corporate partner' }, { n: 'corpId', l: 'Corporate partner', type: 'select', ph: 'None — family pays directly', opts: (db.corporates || []).map(function (c) { return { v: c.id, l: c.name }; }) },
+    { n: 'corpFee', l: 'Corporate monthly fee (₹)', type: 'number', ph: 'Blank = corporate default' },
     { n: 'status', l: 'Status', type: 'select', opts: ['Active', 'Left'], def: 'Active' }, { n: 'notes', l: 'Notes', type: 'textarea', full: 1 }
   ];
 }
-function toggleEnrol(root) { var t = $('[name=type]', root).value; $('[name=pkgId]', root).closest('label').style.display = t === 'daycare' ? 'none' : ''; ['dcCat', 'dcHours'].forEach(function (n) { $('[name=' + n + ']', root).closest('label').style.display = t === 'preschool' ? 'none' : ''; }); }
+function toggleEnrol(root) { var t = $('[name=type]', root).value; $('[name=pkgId]', root).closest('label').style.display = t === 'daycare' ? 'none' : ''; ['dcCat', 'dcHours'].forEach(function (n) { $('[name=' + n + ']', root).closest('label').style.display = t === 'preschool' ? 'none' : ''; }); $('[name=corpFee]', root).closest('label').style.display = $('[name=corpId]', root).value ? '' : 'none'; }
 function studentForm(s, done) {
   if (!can('students', true)) return;
   var m = modal(s ? 'Edit student' : 'Add student', '<form class="form" id="sf">' + studentFields().map(function (f) { return field(f, s && s[f.n]); }).join('') + '</form>', '<button class="btn g" data-x>Cancel</button><button class="btn" id="sv">Save student</button>', 720);
-  var f = $('#sf', m); toggleEnrol(f); $('[name=type]', f).onchange = function () { toggleEnrol(f); };
+  var f = $('#sf', m); toggleEnrol(f); $('[name=type]', f).onchange = $('[name=corpId]', f).onchange = function () { toggleEnrol(f); };
   $('#sv', m).onclick = function () {
     var d = readForm(f);
     if (!d.name || !d.parent || !/^[6-9]\d{9}$/.test(d.phone)) { toast(!d.name || !d.parent ? 'Name and parent name are required' : 'Enter a valid 10-digit mobile number'); return; }
@@ -296,13 +303,14 @@ function vStudents(el) {
   $('#top-acts').innerHTML = '<button class="btn" id="add">+ Add student</button>'; $('#add').onclick = function () { studentForm(); };
   var st = q.students || (q.students = { t: '', f: 'all' });
   var list = db.students.filter(function (s) {
-    var t = st.t.toLowerCase(); if (t && (s.name + ' ' + s.parent + ' ' + s.phone).toLowerCase().indexOf(t) < 0) return false;
+    var t = st.t.toLowerCase(); if (t && (s.name + ' ' + s.parent + ' ' + (s.mother || '') + ' ' + s.phone + ' ' + corpName(s.corpId)).toLowerCase().indexOf(t) < 0) return false;
+    if (st.f.indexOf('corp:') === 0) return s.corpId === st.f.slice(5) && s.status !== 'Left';
     if (st.f === 'all') return true; if (st.f === 'left') return s.status === 'Left'; if (st.f === 'daycare') return s.type !== 'preschool' && s.status !== 'Left';
     return s.pkgId === st.f && s.type !== 'daycare' && s.status !== 'Left';
   });
-  el.innerHTML = '<div class="toolbar"><input class="in" id="q" placeholder="Search name, parent or mobile…" value="' + esc(st.t) + '"><select class="in" id="fl" style="max-width:240px"><option value="all">All students</option>' + db.packages.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') + '<option value="daycare">Day care</option><option value="left">Left</option></select></div>' +
+  el.innerHTML = '<div class="toolbar"><input class="in" id="q" placeholder="Search name, parent or mobile…" value="' + esc(st.t) + '"><select class="in" id="fl" style="max-width:240px"><option value="all">All students</option>' + db.packages.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') + '<option value="daycare">Day care</option>' + (db.corporates || []).map(function (c) { return '<option value="corp:' + esc(c.id) + '">Corporate · ' + esc(c.name) + '</option>'; }).join('') + '<option value="left">Left</option></select></div>' +
     (db.students.length ? '<div class="tbl-w"><table class="tbl"><thead><tr><th>Student</th><th>Parent</th><th>Enrolled for</th><th class="num">Package fee</th><th class="num">Paid</th><th class="num">Balance</th><th></th></tr></thead><tbody>' +
-      (list.map(function (s) { var a = can('packages') && can('invoices') ? pkgAccount(s) : null; return '<tr><td><div class="who"><span class="av">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span><div><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '<div class="muted">' + (s.dob ? 'DOB ' + fdate(s.dob) : '') + '</div></div></div></td><td>' + esc(s.parent) + '<div class="muted">' + esc(s.phone) + '</div></td><td>' + esc(studentLabel(s)) + '</td><td class="num">' + (a ? inr(a.fee) : '—') + '</td><td class="num">' + (a ? inr(a.paid) : '—') + '</td><td class="num">' + (a ? (a.bal ? '<b style="color:var(--bad)">' + inr(a.bal) + '</b>' : '<span class="badge b-paid">Cleared</span>') : '—') + '</td><td><div class="acts"><button class="btn sm" data-act="new-invoice" data-sid="' + esc(s.id) + '">Invoice</button><button class="btn g sm" data-e="' + esc(s.id) + '">Edit</button><button class="btn r sm" data-d="' + esc(s.id) + '">✕</button></div></td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No students match.</td></tr>') +
+      (list.map(function (s) { var a = can('packages') && can('invoices') ? pkgAccount(s) : null; return '<tr><td><div class="who"><span class="av">' + esc((s.name || '?').charAt(0).toUpperCase()) + '</span><div><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '<div class="muted">' + (s.dob ? 'DOB ' + fdate(s.dob) : '') + '</div></div></div></td><td>' + esc(s.parent) + '<div class="muted">' + esc(s.phone) + '</div></td><td>' + esc(studentLabel(s)) + (s.corpId && corpName(s.corpId) ? '<div><span class="badge b-y">🏢 ' + esc(corpName(s.corpId)) + '</span></div>' : '') + '</td><td class="num">' + (a ? inr(a.fee) : '—') + '</td><td class="num">' + (a ? inr(a.paid) : '—') + '</td><td class="num">' + (a ? (a.bal ? '<b style="color:var(--bad)">' + inr(a.bal) + '</b>' : '<span class="badge b-paid">Cleared</span>') : '—') + '</td><td><div class="acts"><button class="btn sm" data-act="new-invoice" data-sid="' + esc(s.id) + '">Invoice</button><button class="btn g sm" data-e="' + esc(s.id) + '">Edit</button><button class="btn r sm" data-d="' + esc(s.id) + '">✕</button></div></td></tr>'; }).join('') || '<tr><td colspan="7" class="empty">No students match.</td></tr>') +
       '</tbody></table></div>' : '<div class="card empty"><b>No students yet</b>Add your first student, or create an invoice and save the student from there.<br><br><button class="btn" id="add2">+ Add student</button></div>');
   $('#fl', el).value = st.f;
   if (!can('invoices', true)) $$('[data-act="new-invoice"]', el).forEach(function (button) { button.remove(); });
@@ -602,9 +610,213 @@ function viewInvoice(i) {
 }
 addEventListener('afterprint', function () { document.title = 'Admin · Little Millennium Saiyed Vasna'; });
 
+/* ---------- Corporate partners ---------- */
+var fmShort = function (ym) { if (!ym) return ''; var x = new Date(ym + '-01T00:00:00'); return isNaN(x) ? esc(ym) : x.toLocaleDateString('en-IN', { month: 'short' }) + '’' + ym.slice(2, 4); };
+var fmLong = function (ym) { if (!ym) return ''; var x = new Date(ym + '-01T00:00:00'); return isNaN(x) ? esc(ym) : x.toLocaleDateString('en-IN', { month: 'long' }) + '’' + ym.slice(2, 4); };
+function corpName(id) { var c = id && byId(db.corporates || [], id); return c ? c.name : ''; }
+function corpKids(cid, all) { return db.students.filter(function (s) { return s.corpId === cid && (all || s.status !== 'Left'); }); }
+function corpFee(s, c) { return num(s.corpFee) || num(c && c.rate) || (s.type !== 'preschool' && s.dcCat ? dcFee(s.dcCat, s.dcHours) : 0); }
+function corpTotals(cid) { return db.corpBills.reduce(function (a, b) { if (!cid || b.corpId === cid) { a.billed += num(b.total); a.got += num(b.received); a.n++; } return a; }, { billed: 0, got: 0, n: 0 }); }
+var nl2br = function (v) { return esc(v).replace(/\n/g, '<br>'); };
+
+function corpBillTable(list) {
+  if (!list.length) return '<div class="empty"><b>No corporate bills yet</b>Create a monthly bill from a corporate card.</div>';
+  return '<div class="tbl-w"><table class="tbl"><thead><tr><th>Bill no.</th><th>Date</th><th>Corporate</th><th>Month</th><th class="num">Children</th><th class="num">Total</th><th class="num">Received</th><th>Status</th><th></th></tr></thead><tbody>' + list.map(function (b) {
+    return '<tr><td><b>' + esc(b.no) + '</b></td><td>' + fdate(b.date) + '</td><td>' + esc(b.corp.name) + '</td><td>' + fmShort(b.month) + '</td><td class="num">' + b.rows.length + '</td><td class="num">' + inr(b.total) + '</td><td class="num">' + inr(b.received) + '</td><td>' + badge(b.status) + '</td><td><div class="acts"><button class="btn sm" data-cbv="' + esc(b.id) + '">View</button>' + (b.status !== 'paid' ? '<button class="btn y sm" data-cbp="' + esc(b.id) + '">Payment</button>' : '') + '<button class="btn r sm" data-cbd="' + esc(b.id) + '">✕</button></div></td></tr>';
+  }).join('') + '</tbody></table></div>';
+}
+function bindCorpBills(el) {
+  $$('[data-cbv]', el).forEach(function (b) { b.onclick = function () { viewCorpBill(byId(db.corpBills, b.dataset.cbv)); }; });
+  $$('[data-cbp]', el).forEach(function (b) { b.onclick = function () { corpPayForm(byId(db.corpBills, b.dataset.cbp)); }; });
+  $$('[data-cbd]', el).forEach(function (b) { b.onclick = function () { confirmDel('corporate bill', function () { db.corpBills = db.corpBills.filter(function (x) { return x.id !== b.dataset.cbd; }); save({ scope: 'corporates' }); $$('.modal').forEach(function (m) { m.remove(); }); rerender(); }); }; });
+}
+function vCorporates(el) {
+  $('#top-acts').innerHTML = '<button class="btn g" id="cadd">+ Add corporate</button>' + (db.corporates.length ? '<button class="btn" id="cbnew">+ Corporate bill</button>' : '');
+  $('#cadd').onclick = function () { corpForm(); };
+  var nb = $('#cbnew'); nb && (nb.onclick = function () { corpBillForm(); });
+  var st = q.corp || (q.corp = { t: '', f: 'all' });
+  var all = corpTotals();
+  var bills = db.corpBills.slice().reverse().filter(function (b) { var t = st.t.toLowerCase(); return (!t || (b.no + ' ' + b.corp.name + ' ' + fmShort(b.month)).toLowerCase().indexOf(t) >= 0) && (st.f === 'all' || b.status === st.f); });
+  el.innerHTML = '<div class="hint"><span>🏢 Corporate partners pay for their employees’ children. Link a child to a corporate in <b>Students → Edit</b>, then create one monthly bill for all of that corporate’s children.</span></div>' +
+    (db.corporates.length ? '<div class="grid g3c">' + db.corporates.map(function (c) {
+      var kids = corpKids(c.id), t = corpTotals(c.id);
+      return '<div class="card corp"><div class="corp-h"><span class="av">' + esc((c.name || '?').charAt(0).toUpperCase()) + '</span><div class="sp"><h3>' + esc(c.name) + '</h3><small class="muted">' + esc([c.contact, c.phone].filter(Boolean).join(' · ') || 'No contact added') + '</small></div></div>' +
+        '<div class="corp-s"><div><small>Children</small><b>' + kids.length + '</b></div><div><small>Billed</small><b>' + inr(t.billed) + '</b></div><div><small>Pending</small><b' + (t.billed - t.got > 0 ? ' class="bad"' : '') + '>' + inr(t.billed - t.got) + '</b></div></div>' +
+        '<div class="acts"><button class="btn sm" data-cv="' + esc(c.id) + '">Children & bills</button><button class="btn y sm" data-cbn="' + esc(c.id) + '">New bill</button><button class="btn g sm" data-ce="' + esc(c.id) + '">Edit</button><button class="btn r sm" data-cdel="' + esc(c.id) + '">✕</button></div></div>';
+    }).join('') + '</div>' : '<div class="card empty"><span class="em">🏢</span><b>No corporate partners yet</b>Register a company that pays for its employees’ children.<br><br><button class="btn" id="cadd2">+ Add corporate</button></div>') +
+    '<div class="card" style="margin-top:18px"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">Corporate bills</h3><span class="sp"></span><span class="muted">' + all.n + ' bills · Billed ' + inr(all.billed) + ' · Received ' + inr(all.got) + ' · Pending ' + inr(all.billed - all.got) + '</span></div>' +
+    '<div class="toolbar"><input class="in" id="cq" placeholder="Search bill no., corporate or month…" value="' + esc(st.t) + '"><div class="seg">' + [['all', 'All'], ['paid', 'Paid'], ['partial', 'Part paid'], ['unpaid', 'Unpaid']].map(function (x) { return '<button data-cf="' + x[0] + '" class="' + (st.f === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' + corpBillTable(bills) + '</div>' +
+    '<div class="card" id="cseq-card" style="margin-top:18px;max-width:560px"><h3>Corporate bill numbering</h3><p class="muted">Separate from student invoices. Next bill: <b>' + esc(db.corpSeq.prefix + db.corpSeq.next) + '</b></p><form class="form" id="cseq">' + field({ n: 'prefix', l: 'Prefix (optional)', ph: 'e.g. LMC-' }, db.corpSeq.prefix) + field({ n: 'next', l: 'Next bill number', type: 'number' }, db.corpSeq.next) + '<div class="full"><button class="btn sm">Save numbering</button></div></form></div>';
+  var a2 = $('#cadd2', el); a2 && (a2.onclick = function () { corpForm(); });
+  $$('[data-cv]', el).forEach(function (b) { b.onclick = function () { corpView(byId(db.corporates, b.dataset.cv)); }; });
+  $$('[data-cbn]', el).forEach(function (b) { b.onclick = function () { corpBillForm(b.dataset.cbn); }; });
+  $$('[data-ce]', el).forEach(function (b) { b.onclick = function () { corpForm(byId(db.corporates, b.dataset.ce)); }; });
+  $$('[data-cdel]', el).forEach(function (b) { b.onclick = function () {
+    if (db.students.some(function (s) { return s.corpId === b.dataset.cdel; })) return toast('Children are linked to this corporate — change them in Students first');
+    confirmDel('corporate', function () { db.corporates = db.corporates.filter(function (x) { return x.id !== b.dataset.cdel; }); save({ scope: 'corporates' }); rerender(); });
+  }; });
+  $('#cq', el).oninput = function (e) { st.t = e.target.value; var p = e.target.selectionStart; vCorporates(el); renderReadOnly('corporates', el); var i = $('#cq', el); i.focus(); i.setSelectionRange(p, p); };
+  $$('[data-cf]', el).forEach(function (b) { b.onclick = function () { st.f = b.dataset.cf; vCorporates(el); renderReadOnly('corporates', el); }; });
+  $('#cseq', el).onsubmit = function (e) {
+    e.preventDefault(); var d = readForm(e.target), n = Math.round(num(d.next));
+    if (n < 1) return toast('Enter a bill number of 1 or more');
+    if (db.corpBills.some(function (b) { return b.no === d.prefix + n; })) return toast('Bill ' + d.prefix + n + ' already exists');
+    db.corpSeq = { prefix: d.prefix, next: n }; save({ scope: 'corporates' }); toast('Bill numbering saved'); rerender();
+  };
+  bindCorpBills(el);
+}
+function corpForm(c) {
+  if (!can('corporates', true)) return;
+  var F = [{ n: 'name', l: 'Company name', req: 1, full: 1 }, { n: 'contact', l: 'Contact person (HR / admin)' }, { n: 'phone', l: 'Contact mobile / phone' }, { n: 'email', l: 'Billing email', type: 'email' }, { n: 'gstin', l: 'Company GSTIN (optional)' },
+    { n: 'address', l: 'Billing address', type: 'textarea', full: 1 }, { sec: 'Billing defaults' }, { n: 'rate', l: 'Default monthly fee per child (₹)', type: 'number', ph: 'Blank = day care fee table' }, { n: 'desc', l: 'Bill description', def: 'Day Care' },
+    { n: 'since', l: 'Partner since', type: 'date' }, { n: 'notes', l: 'Agreement notes', type: 'textarea', full: 1 }];
+  var m = modal(c ? 'Edit corporate' : 'Add corporate partner', '<form class="form" id="cf">' + F.map(function (f) { return field(f, c && c[f.n]); }).join('') + '</form>', '<button class="btn g" data-x>Cancel</button><button class="btn" id="sv">Save corporate</button>', 720);
+  $('#sv', m).onclick = function () {
+    var d = readForm($('#cf', m)); if (!d.name) return toast('Enter the company name');
+    if (d.phone && !/^[0-9+\-\s()]{6,20}$/.test(d.phone)) return toast('Enter a valid phone number');
+    if (db.corporates.some(function (x) { return x !== c && x.name.trim().toLowerCase() === d.name.toLowerCase(); })) return toast('A corporate with this name already exists');
+    if (c) Object.assign(c, d); else db.corporates.push(Object.assign({ id: uid(), created: today() }, d));
+    save({ scope: 'corporates' }); m.remove(); toast('Corporate saved'); rerender();
+  };
+}
+function corpView(c) {
+  if (!c) return;
+  var kids = corpKids(c.id, true), bills = db.corpBills.filter(function (b) { return b.corpId === c.id; }).reverse(), t = corpTotals(c.id), edit = can('corporates', true);
+  var info = [['Contact', c.contact], ['Phone', c.phone], ['Email', c.email], ['GSTIN', c.gstin], ['Billing address', c.address], ['Default fee / child', c.rate ? inr(c.rate) + ' per month' : 'From day care fee table'], ['Partner since', c.since ? fdate(c.since) : '']].filter(function (x) { return x[1]; });
+  var m = modal(c.name, '<div class="grid g2" style="align-items:start;margin-bottom:16px"><div class="kvs">' + info.map(function (x) { return '<div><span>' + esc(x[0]) + '</span><b>' + (x[0] === 'Billing address' ? nl2br(x[1]) : esc(x[1])) + '</b></div>'; }).join('') + '</div>' +
+    '<div class="corp-s"><div><small>Children</small><b>' + corpKids(c.id).length + '</b></div><div><small>Billed</small><b>' + inr(t.billed) + '</b></div><div><small>Pending</small><b>' + inr(t.billed - t.got) + '</b></div></div></div>' +
+    '<h3>Children under ' + esc(c.name) + '</h3>' + (kids.length ? '<div class="tbl-w"><table class="tbl"><thead><tr><th>Child</th><th>Mother’s name</th><th>Joining date</th><th>Enrolled for</th><th class="num">Monthly fee</th></tr></thead><tbody>' + kids.map(function (s) {
+      return '<tr><td><b>' + esc(s.name) + '</b>' + (s.status === 'Left' ? ' <span class="badge b-n">Left</span>' : '') + '</td><td>' + esc(s.mother || s.parent) + '</td><td>' + fdate(s.admission) + '</td><td>' + esc(studentLabel(s)) + '</td><td class="num">' + inr(corpFee(s, c)) + '</td></tr>';
+    }).join('') + '</tbody></table></div>' : '<div class="empty"><b>No children linked yet</b>Open <b>Students → Edit</b> (or add a student) and choose “' + esc(c.name) + '” as the corporate partner.</div>') +
+    '<h3 style="margin-top:18px">Bills</h3><div id="cvb">' + corpBillTable(bills) + '</div>',
+    '<button class="btn g" data-x>Close</button>' + (edit && corpKids(c.id).length ? '<button class="btn y" id="nb">+ New bill</button>' : ''), 900);
+  if (!edit) $$('[data-cbp], [data-cbd]', m).forEach(function (n) { n.remove(); });
+  bindCorpBills(m);
+  var nb = $('#nb', m); nb && (nb.onclick = function () { m.remove(); corpBillForm(c.id); });
+}
+
+function corpBillForm(cid) {
+  if (!can('corporates', true) || !db.corporates.length) return;
+  var f = { cid: cid || db.corporates[0].id, month: addMonths(today().slice(0, 7), -1), date: today(), desc: '', rows: [], status: 'unpaid', received: '', pmode: 'Bank transfer', ref: '', notes: '' };
+  function corp() { return byId(db.corporates, f.cid); }
+  function load() { var c = corp(); f.desc = (c && c.desc) || 'Day Care'; f.rows = corpKids(f.cid).map(function (s) { return { sid: s.id, on: true, name: s.name, mother: s.mother || s.parent || '', joined: s.admission || '', desc: f.desc, amt: corpFee(s, c) }; }); }
+  load();
+  var m = modal('New corporate bill', '<div id="cbb"></div>', '<button class="btn g" data-x>Cancel</button><button class="btn" id="mk">Create bill</button>', 960);
+  var box = $('#cbb', m);
+  function total() { return f.rows.reduce(function (t, r) { return t + (r.on ? num(r.amt) : 0); }, 0); }
+  function draw() {
+    var h = '<div class="form"><div class="sec-t" style="border:none;margin:0;padding:0">1 · Corporate & month</div>' +
+      '<label>Corporate partner<select class="in" data-k="cid">' + db.corporates.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === f.cid ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Invoice month<input class="in" type="month" data-k="month" value="' + esc(f.month) + '"></label><label>Bill submission date<input class="in" type="date" data-k="date" value="' + esc(f.date) + '"></label>' +
+      '<label>Description (all rows)<input class="in" data-k="desc" value="' + esc(f.desc) + '"></label>' +
+      '<div class="sec-t">2 · Children on this bill · ' + fmLong(f.month) + '</div><div class="full tbl-w"><table class="tbl cb-rows"><thead><tr><th></th><th>Child’s name</th><th>Mother’s name</th><th>Joining date</th><th>Description</th><th class="num">Amount (₹)</th><th></th></tr></thead><tbody>' +
+      (f.rows.length ? f.rows.map(function (r, i) {
+        var ro = r.sid ? ' readonly' : '';
+        return '<tr class="' + (r.on ? '' : 'off') + '"><td><input type="checkbox" data-on="' + i + '"' + (r.on ? ' checked' : '') + ' aria-label="Include"></td><td><input class="in" data-r="' + i + '" data-f="name" value="' + esc(r.name) + '"' + ro + ' placeholder="Child’s name"></td><td><input class="in" data-r="' + i + '" data-f="mother" value="' + esc(r.mother) + '" placeholder="Mother’s name"></td><td><input class="in" type="date" data-r="' + i + '" data-f="joined" value="' + esc(r.joined) + '"></td><td><input class="in" data-r="' + i + '" data-f="desc" value="' + esc(r.desc) + '"></td><td><input class="in" type="number" min="0" data-r="' + i + '" data-f="amt" value="' + esc(r.amt) + '" style="text-align:right"></td><td>' + (r.sid ? '' : '<button type="button" class="btn g ic sm" data-rm="' + i + '">✕</button>') + '</td></tr>';
+      }).join('') : '<tr><td colspan="7" class="empty">No active children are linked to this corporate. Link them in Students, or add a row below.</td></tr>') +
+      '</tbody></table></div><div class="full"><button type="button" class="btn g sm" data-add>+ Add row</button></div>' +
+      '<div class="sec-t">3 · Payment</div><div class="full"><div class="seg" data-seg="status">' + [['unpaid', 'Not paid yet'], ['partial', 'Part paid'], ['paid', 'Paid in full']].map(function (o) { return '<button type="button" data-val="' + o[0] + '" class="' + (f.status === o[0] ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
+    if (f.status !== 'unpaid') h += '<label>Payment mode<select class="in" data-k="pmode">' + ['Bank transfer', 'Cheque', 'UPI', 'Cash', 'Card'].map(function (x) { return '<option' + (x === f.pmode ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label><label>Reference / UTR / cheque no.<input class="in" data-k="ref" value="' + esc(f.ref) + '"></label>' + (f.status === 'partial' ? '<label>Amount received (₹)<input class="in" type="number" data-k="received" value="' + esc(f.received) + '"></label>' : '');
+    h += '<label class="full">Notes on bill<input class="in" data-k="notes" value="' + esc(f.notes) + '" placeholder="e.g. PO number, payment terms"></label><div class="full sum" id="sum"></div></div>';
+    box.innerHTML = h; summary();
+  }
+  function summary() {
+    var n = f.rows.filter(function (r) { return r.on; }).length;
+    $('#sum', box).innerHTML = '<div><span>' + esc((corp() || {}).name || '') + ' · ' + fmLong(f.month) + '</span><span>' + n + ' child' + (n === 1 ? '' : 'ren') + '</span></div><div class="tot"><span>Total</span><span>' + inr(total()) + '</span></div>';
+  }
+  box.addEventListener('click', function (e) {
+    var sb = e.target.closest('[data-seg] button'); if (sb) { f.status = sb.dataset.val; draw(); return; }
+    if (e.target.closest('[data-add]')) { f.rows.push({ sid: null, on: true, name: '', mother: '', joined: '', desc: f.desc, amt: '' }); draw(); return; }
+    var rm = e.target.closest('[data-rm]'); if (rm) { f.rows.splice(+rm.dataset.rm, 1); draw(); }
+  });
+  box.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t.dataset.on != null) { f.rows[+t.dataset.on].on = t.checked; t.closest('tr').classList.toggle('off', !t.checked); summary(); return; }
+    var k = t.dataset.k; if (!k) return;
+    if (k === 'desc') { var old = f.desc; f.desc = t.value; f.rows.forEach(function (r) { if (r.desc === old) r.desc = t.value; }); draw(); return; }
+    f[k] = t.value; if (k === 'cid') load(); if (k === 'cid' || k === 'month') draw(); else summary();
+  });
+  box.addEventListener('input', function (e) {
+    var t = e.target;
+    if (t.dataset.r != null) { f.rows[+t.dataset.r][t.dataset.f] = t.value; summary(); return; }
+    if (t.dataset.k && t.dataset.k !== 'desc' && t.type !== 'month' && t.tagName !== 'SELECT') { f[t.dataset.k] = t.value; summary(); }
+  });
+  draw();
+  $('#mk', m).onclick = async function () {
+    var c = corp(); if (!c) return toast('Choose a corporate');
+    if (!/^\d{4}-\d{2}$/.test(f.month)) return toast('Choose the invoice month');
+    var rows = f.rows.filter(function (r) { return r.on; });
+    if (!rows.length) return toast('Include at least one child');
+    if (rows.some(function (r) { return !r.name.trim(); })) return toast('Enter a name on every row');
+    if (rows.some(function (r) { return num(r.amt) <= 0; })) return toast('Enter an amount for every child');
+    var tot = rows.reduce(function (t, r) { return t + num(r.amt); }, 0);
+    var dup = db.corpBills.filter(function (b) { return b.corpId === c.id && b.month === f.month; });
+    if (dup.length && !m.dataset.ok) { m.dataset.ok = 1; return toast(c.name + ' already has bill ' + dup[0].no + ' for ' + fmShort(f.month) + ' — click Create again to continue'); }
+    var rec = f.status === 'paid' ? tot : f.status === 'partial' ? Math.min(tot, num(f.received)) : 0;
+    if (f.status === 'partial' && rec <= 0) return toast('Enter the amount received');
+    var no = db.corpSeq.prefix + db.corpSeq.next;
+    if (db.corpBills.some(function (b) { return b.no === no; })) return toast('Bill ' + no + ' already exists — change the next bill number');
+    var bill = { id: uid(), no: no, date: f.date, month: f.month, corpId: c.id,
+      corp: { name: c.name, contact: c.contact || '', phone: c.phone || '', email: c.email || '', address: c.address || '', gstin: c.gstin || '' },
+      rows: rows.map(function (r) { return { sid: r.sid, name: r.name.trim(), mother: r.mother.trim(), joined: r.joined, desc: r.desc || f.desc, amt: num(r.amt) }; }),
+      total: tot, received: rec, status: rec >= tot ? 'paid' : rec > 0 ? 'partial' : 'unpaid', mode: f.status === 'unpaid' ? '' : f.pmode, ref: f.status === 'unpaid' ? '' : f.ref, notes: f.notes, created: today() };
+    if (rec) bill.payments = [{ date: f.date, amt: rec, mode: bill.mode, ref: bill.ref }];
+    db.corpBills.push(bill); db.corpSeq.next++; $('#mk', m).disabled = true;
+    if (!await save({ scope: 'corporates' })) return;
+    m.remove(); toast('Corporate bill ' + bill.no + ' created'); rerender(); viewCorpBill(bill);
+  };
+}
+function corpPayForm(b) {
+  if (!can('corporates', true) || !b) return;
+  var due = num(b.total) - num(b.received);
+  var m = modal('Record payment · Bill ' + b.no, '<div class="sum" style="margin-bottom:14px"><div><span>Bill total</span><b>' + inr(b.total) + '</b></div><div><span>Received so far</span><b>' + inr(b.received) + '</b></div><div><span>Balance</span><b>' + inr(due) + '</b></div></div><div class="form">' +
+    field({ n: 'amt', l: 'Amount received now (₹)', type: 'number' }, due) + field({ n: 'date', l: 'Payment date', type: 'date' }, today()) + field({ n: 'mode', l: 'Payment mode', type: 'select', opts: ['Bank transfer', 'Cheque', 'UPI', 'Cash', 'Card'] }, b.mode || 'Bank transfer') + field({ n: 'ref', l: 'Reference / UTR / cheque no.' }, '') + '</div>', '<button class="btn g" data-x>Cancel</button><button class="btn" id="sv">Save payment</button>', 520);
+  $('#sv', m).onclick = function () {
+    var d = readForm(m), a = num(d.amt); if (a <= 0) return toast('Enter an amount');
+    b.received = Math.min(num(b.total), num(b.received) + a); b.mode = d.mode; if (d.ref) b.ref = (b.ref ? b.ref + ', ' : '') + d.ref;
+    b.status = b.received >= num(b.total) ? 'paid' : 'partial'; b.payments = (b.payments || []).concat([{ date: d.date || today(), amt: a, mode: d.mode, ref: d.ref }]);
+    save({ scope: 'corporates' }); $$('.modal').forEach(function (x) { x.remove(); }); toast('Payment recorded'); rerender();
+  };
+}
+function corpBillHTML(b) {
+  var S = db.settings, c = b.corp, bal = num(b.total) - num(b.received);
+  var color = { paid: '#1E9E61', partial: '#B7791F', unpaid: '#D23B3B' }[b.status];
+  var kv = function (l, v) { return v === '' || v == null ? '' : '<div class="kv"><span>' + esc(l) + '</span><b>' + esc(v) + '</b></div>'; };
+  var head = '<header class="inv-h"><img src="../assets/logo.png" alt=""><div class="sch"><b>' + esc(S.school) + '</b>' + (S.branch ? '<span>' + esc(S.branch) + '</span>' : '') + (S.address ? '<span>' + esc(S.address) + '</span>' : '') +
+    '<span>' + [S.phone && 'Phone: ' + esc(S.phone), S.email && 'Email: ' + esc(S.email)].filter(Boolean).join(' · ') + '</span>' + (S.gstin ? '<span>GSTIN: ' + esc(S.gstin) + '</span>' : '') + '</div></header>' +
+    '<div class="inv-t"><h2>' + (b.status === 'paid' ? 'CORPORATE FEE RECEIPT' : 'CORPORATE INVOICE') + '</h2><span class="stamp" style="color:' + color + '">' + ({ paid: 'PAID', partial: 'PART PAID', unpaid: 'UNPAID' }[b.status]) + '</span></div>';
+  var details = '<div class="kv-grid">' + kv('Bill no.', b.no) + kv('Bill submission date', fdate(b.date)) + kv('Invoice month', fmLong(b.month)) + kv('Children billed', String(b.rows.length)) + kv('Payment status', { paid: 'Paid in full', partial: 'Part paid', unpaid: 'Unpaid' }[b.status]) + kv('Balance due', inr(bal)) + '</div>';
+  var from = '<div class="addr"><b>' + esc(S.director || S.school) + '</b>' + (S.director ? '<br>Director · ' + esc(S.school) : '') + (S.branch ? '<br>' + esc(S.branch) : '') + (S.address ? '<br>' + esc(S.address) : '') + (S.phone ? '<br>Phone: ' + esc(S.phone) : '') + '</div>';
+  var to = '<div class="addr"><b>' + esc(c.name) + '</b>' + (c.address ? '<br>' + nl2br(c.address) : '') + (c.contact ? '<br>Attn: ' + esc(c.contact) : '') + (c.phone ? '<br>Phone: ' + esc(c.phone) : '') + (c.email ? '<br>Email: ' + esc(c.email) : '') + (c.gstin ? '<br>GSTIN: ' + esc(c.gstin) : '') + '</div>';
+  var descs = b.rows.map(function (r) { return r.desc; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+  var title = (descs.length === 1 ? descs[0] : 'Fee') + ' invoice · Month: ' + fmLong(b.month);
+  var rows = '<table class="lines"><thead><tr><th>#</th><th>Name</th><th>Mother’s name</th><th>Joining date</th><th>Description</th><th>Month</th><th class="r">Amount</th></tr></thead><tbody>' + b.rows.map(function (r, i) {
+    return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.mother || '—') + '</td><td>' + (r.joined ? fdate(r.joined) : '—') + '</td><td>' + esc(r.desc) + '</td><td>' + fmShort(b.month) + '</td><td class="r">' + inr(r.amt) + '</td></tr>';
+  }).join('') + '<tr class="tr-t"><td colspan="6">Total</td><td class="r">' + inr(b.total) + '</td></tr></tbody></table>' +
+    '<div class="totals"><div class="kv gt"><span>Total amount</span><b>' + inr(b.total) + '</b></div><div class="kv"><span>Amount received</span><b>' + inr(b.received) + '</b></div><div class="kv due"><span>Balance due</span><b>' + inr(bal) + '</b></div></div>' +
+    '<div class="words">Amount in words: <b>Rupees ' + words(b.total) + ' only</b></div>';
+  var pays = (b.payments || []).length ? '<table class="lines sm"><thead><tr><th>Date</th><th>Mode</th><th>Reference</th><th class="r">Amount</th></tr></thead><tbody>' + b.payments.map(function (p) { return '<tr><td>' + fdate(p.date) + '</td><td>' + esc(p.mode || '—') + '</td><td>' + esc(p.ref || '—') + '</td><td class="r">' + inr(p.amt) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>No payment received yet. Balance due: <b>' + inr(bal) + '</b></p>';
+  var sec = function (t, body) { return '<section class="inv-sec"><h4>' + esc(t) + '</h4>' + body + '</section>'; };
+  return '<div class="inv corp-bill">' + head + sec('Bill details', details) + sec('Bill from', from) + sec('Bill to', to) + sec(title, rows) + sec('Payment details', pays) + (b.notes ? sec('Notes', '<p>' + esc(b.notes) + '</p>') : '') +
+    '<footer class="inv-f"><div class="sig"><span></span>' + esc(S.director || 'Authorised signatory') + '<small>Director · ' + esc(S.school) + (S.branch ? ', ' + esc(S.branch) : '') + '</small></div><p>' + esc(S.footer) + '</p><p class="muted">This is a computer-generated document. Generated on ' + fdate(today()) + '.</p></footer></div>';
+}
+function viewCorpBill(b) {
+  if (!b) return;
+  var m = modal('Corporate bill ' + b.no, corpBillHTML(b), '<button class="btn g" data-x>Close</button>' + (can('corporates', true) && b.status !== 'paid' ? '<button class="btn y" id="pay">Record payment</button>' : '') + '<button class="btn" id="pr">🖨 Print / Save PDF</button>', 860);
+  $('#pr', m).onclick = function () { var root = $('#print-root'); root.innerHTML = corpBillHTML(b); fitPage(root); document.title = 'Bill ' + b.no + ' - ' + b.corp.name + ' - ' + fmShort(b.month); window.print(); };
+  var p = $('#pay', m); p && (p.onclick = function () { m.remove(); corpPayForm(b); });
+}
+function corpDashCard() {
+  if (!can('corporates') || !db.corporates.length) return '';
+  return '<div class="card" style="margin-top:18px"><div class="row" style="margin-bottom:12px"><h3 style="margin:0">Corporate partners</h3><span class="sp"></span><a class="btn g sm" href="#corporates">Manage →</a></div>' + db.corporates.map(function (c) {
+    var t = corpTotals(c.id), last = db.corpBills.filter(function (b) { return b.corpId === c.id; }).pop();
+    return '<div class="due"><span class="av">' + esc((c.name || '?').charAt(0).toUpperCase()) + '</span><span><b>' + esc(c.name) + '</b><small class="muted">' + corpKids(c.id).length + ' children' + (last ? ' · last bill ' + esc(last.no) + ' (' + fmShort(last.month) + ')' : ' · no bills yet') + '</small></span><span class="sp"></span><b class="amt">' + inr(t.billed - t.got) + '</b></div>';
+  }).join('') + '</div>';
+}
+
 /* ---------- Settings ---------- */
 function vSettings(el) {
-  var S = db.settings, F = [{ n: 'school', l: 'School name' }, { n: 'branch', l: 'Branch' }, { n: 'address', l: 'Address', full: 1 }, { n: 'phone', l: 'Phone' }, { n: 'email', l: 'Email' }, { n: 'gstin', l: 'GSTIN (optional)' }, { n: 'prefix', l: 'Invoice prefix' }, { n: 'next', l: 'Next invoice number', type: 'number' }, { n: 'footer', l: 'Invoice footer note', full: 1 }];
+  var S = db.settings, F = [{ n: 'school', l: 'School name' }, { n: 'branch', l: 'Branch' }, { n: 'address', l: 'Address', full: 1 }, { n: 'phone', l: 'Phone' }, { n: 'email', l: 'Email' }, { n: 'director', l: 'Director / signatory name' }, { n: 'gstin', l: 'GSTIN (optional)' }, { n: 'prefix', l: 'Invoice prefix' }, { n: 'next', l: 'Next invoice number', type: 'number' }, { n: 'footer', l: 'Invoice footer note', full: 1 }];
   el.innerHTML = '<div class="grid g2" style="align-items:start"><div class="card"><h3>School & invoice details</h3><form class="form" id="sf">' + F.map(function (f) { return field(f, S[f.n]); }).join('') + '</form><div class="modal-f"><button class="btn" id="ss">Save details</button></div></div>' +
     '<div class="grid"><div class="card"><h3>Backup</h3><p class="muted">Export school records for safekeeping or restore a school-data backup. Login accounts are managed separately.</p><div class="row"><button class="btn" id="ex">⬇ Download backup</button><label class="btn g">⬆ Restore backup<input type="file" accept=".json" id="im" hidden></label></div></div>' +
     '<div class="card"><h3>Change administrator password</h3><form class="form" id="pf"><label>Current password<input class="in" name="current" type="password" autocomplete="current-password" required></label><label>New password<input class="in" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label><button class="btn">Update password</button></form></div>' +
@@ -670,7 +882,7 @@ function accountForm(user) {
     (user ? ' placeholder="Leave blank to keep current password"' : ' required placeholder="At least 12 characters"') + '></label>' +
     '<label>Account status<select class="in" name="active"><option value="yes">Active</option><option value="no"' +
     (user && !user.active ? ' selected' : '') + '>Disabled</option></select></label>' +
-    '<div class="full"><h3>Section permissions</h3><p class="muted">Student editing needs access to both fee tables. Invoice editing also needs access to Students.</p></div>' +
+    '<div class="full"><h3>Section permissions</h3><p class="muted">Student editing needs access to both fee tables. Invoice editing also needs access to Students. Corporate editing needs access to Students and Day care fees.</p></div>' +
     keys.map(function (key) {
       return field({ n: key, l: VIEWS[key][0], type: 'select', opts: [
         { v: 'none', l: 'No access' }, { v: 'view', l: 'View only' }, { v: 'edit', l: 'View and edit' }
